@@ -3,6 +3,7 @@ package claude
 import (
 	"context"
 	"encoding/json"
+	"sync"
 
 	"github.com/chai-rs/go-claude/internal/config"
 	"github.com/chai-rs/go-claude/internal/control"
@@ -31,12 +32,15 @@ import (
 type Client struct {
 	opts *config.Options
 
-	tr     transport.Transport
-	engine *control.Engine
-
+	// mu guards the mutable session state below so Close can run concurrently
+	// with control methods / Query (e.g. an Interrupt issued from another
+	// goroutine while the stream is being consumed) without a data race. The
+	// blocking engine.Close call is performed outside the lock.
+	mu           sync.Mutex
+	tr           transport.Transport
+	engine       *control.Engine
 	materialized *session.MaterializedResume
-
-	connected bool
+	connected    bool
 }
 
 // NewClient builds a Client from functional options. It applies the options and
@@ -76,6 +80,9 @@ func NewClientWithOptions(o *Options) (*Client, error) {
 // initialize request. On any failure after the subprocess spawns it tears the
 // transport down and removes the temp dir before returning.
 func (c *Client) Connect(ctx context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
 	if c.connected {
 		return nil
 	}
@@ -209,7 +216,11 @@ func (c *Client) teardownAfterFailedConnect(ctx context.Context) {
 		_ = c.engine.Close(ctx)
 	}
 
-	c.cleanupMaterialized()
+	if c.materialized != nil {
+		_ = c.materialized.Cleanup()
+		c.materialized = nil
+	}
+
 	c.engine = nil
 	c.tr = nil
 }
@@ -219,15 +230,19 @@ func (c *Client) teardownAfterFailedConnect(ctx context.Context) {
 // the Python client.query() string path. For SDK MCP servers or hooks, stdin is
 // kept open until the first result arrives (the engine handles that on Close).
 func (c *Client) Query(ctx context.Context, prompt string) (*MessageStream, error) {
-	if !c.connected || c.tr == nil {
+	c.mu.Lock()
+	tr, engine, connected := c.tr, c.engine, c.connected
+	c.mu.Unlock()
+
+	if !connected || tr == nil {
 		return nil, &CLIConnectionError{Msg: "not connected; call Connect first"}
 	}
 
-	if err := c.writeUserMessage(ctx, prompt, "default"); err != nil {
+	if err := writeUserMessage(ctx, tr, prompt, "default"); err != nil {
 		return nil, err
 	}
 
-	return newMessageStream(c.engine), nil
+	return newMessageStream(engine), nil
 }
 
 // Send streams one user-message frame on an already-connected session, for
@@ -236,7 +251,11 @@ func (c *Client) Query(ctx context.Context, prompt string) (*MessageStream, erro
 // session_id is defaulted to "default". Consume the reply via the MessageStream
 // returned by the original Query (the engine multiplexes one stream).
 func (c *Client) Send(ctx context.Context, msg json.RawMessage) error {
-	if !c.connected || c.tr == nil {
+	c.mu.Lock()
+	tr, connected := c.tr, c.connected
+	c.mu.Unlock()
+
+	if !connected || tr == nil {
 		return &CLIConnectionError{Msg: "not connected; call Connect first"}
 	}
 
@@ -245,12 +264,12 @@ func (c *Client) Send(ctx context.Context, msg json.RawMessage) error {
 		return err
 	}
 
-	return c.tr.Write(ctx, append(framed, '\n'))
+	return tr.Write(ctx, append(framed, '\n'))
 }
 
 // writeUserMessage frames a string prompt as a user message and writes it to
 // stdin, matching the Python client's string-prompt envelope.
-func (c *Client) writeUserMessage(ctx context.Context, prompt, sessionID string) error {
+func writeUserMessage(ctx context.Context, tr transport.Transport, prompt, sessionID string) error {
 	msg := map[string]any{
 		"type":               "user",
 		"message":            map[string]any{"role": "user", "content": prompt},
@@ -263,7 +282,7 @@ func (c *Client) writeUserMessage(ctx context.Context, prompt, sessionID string)
 		return &CLIConnectionError{Msg: "marshal user message", Err: err}
 	}
 
-	return c.tr.Write(ctx, append(payload, '\n'))
+	return tr.Write(ctx, append(payload, '\n'))
 }
 
 // ensureSessionID injects session_id into a raw user-message object when absent,
@@ -288,76 +307,84 @@ func ensureSessionID(msg json.RawMessage, sessionID string) (json.RawMessage, er
 
 // Interrupt sends an interrupt control request, aborting the current turn.
 func (c *Client) Interrupt(ctx context.Context) error {
-	if err := c.requireEngine(); err != nil {
+	engine, err := c.requireEngine()
+	if err != nil {
 		return err
 	}
 
-	return c.engine.Interrupt(ctx)
+	return engine.Interrupt(ctx)
 }
 
 // SetPermissionMode changes the global permission mode mid-session.
 func (c *Client) SetPermissionMode(ctx context.Context, mode PermissionMode) error {
-	if err := c.requireEngine(); err != nil {
+	engine, err := c.requireEngine()
+	if err != nil {
 		return err
 	}
 
-	return c.engine.SetPermissionMode(ctx, mode)
+	return engine.SetPermissionMode(ctx, mode)
 }
 
 // SetModel changes the AI model mid-session. A nil model clears the override.
 func (c *Client) SetModel(ctx context.Context, model *string) error {
-	if err := c.requireEngine(); err != nil {
+	engine, err := c.requireEngine()
+	if err != nil {
 		return err
 	}
 
-	return c.engine.SetModel(ctx, model)
+	return engine.SetModel(ctx, model)
 }
 
 // RewindFiles rewinds tracked files to their state at userMessageID. Requires
 // file checkpointing.
 func (c *Client) RewindFiles(ctx context.Context, userMessageID string) error {
-	if err := c.requireEngine(); err != nil {
+	engine, err := c.requireEngine()
+	if err != nil {
 		return err
 	}
 
-	return c.engine.RewindFiles(ctx, userMessageID)
+	return engine.RewindFiles(ctx, userMessageID)
 }
 
 // ReconnectMCPServer reconnects a disconnected or failed MCP server by name.
 func (c *Client) ReconnectMCPServer(ctx context.Context, serverName string) error {
-	if err := c.requireEngine(); err != nil {
+	engine, err := c.requireEngine()
+	if err != nil {
 		return err
 	}
 
-	return c.engine.ReconnectMCPServer(ctx, serverName)
+	return engine.ReconnectMCPServer(ctx, serverName)
 }
 
 // ToggleMCPServer enables or disables an MCP server by name.
 func (c *Client) ToggleMCPServer(ctx context.Context, serverName string, enabled bool) error {
-	if err := c.requireEngine(); err != nil {
+	engine, err := c.requireEngine()
+	if err != nil {
 		return err
 	}
 
-	return c.engine.ToggleMCPServer(ctx, serverName, enabled)
+	return engine.ToggleMCPServer(ctx, serverName, enabled)
 }
 
 // StopTask stops a running task by its task_notification ID.
 func (c *Client) StopTask(ctx context.Context, taskID string) error {
-	if err := c.requireEngine(); err != nil {
+	engine, err := c.requireEngine()
+	if err != nil {
 		return err
 	}
 
-	return c.engine.StopTask(ctx, taskID)
+	return engine.StopTask(ctx, taskID)
 }
 
 // GetMCPStatus returns the live MCP server connection status, parsed into a
 // McpStatusResponse.
 func (c *Client) GetMCPStatus(ctx context.Context) (*McpStatusResponse, error) {
-	if err := c.requireEngine(); err != nil {
+	engine, err := c.requireEngine()
+	if err != nil {
 		return nil, err
 	}
 
-	raw, err := c.engine.GetMCPStatus(ctx)
+	raw, err := engine.GetMCPStatus(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -373,55 +400,64 @@ func (c *Client) GetMCPStatus(ctx context.Context) (*McpStatusResponse, error) {
 // GetContextUsage returns the current context-window usage breakdown as the raw
 // CLI response object (the same data the /context command shows).
 func (c *Client) GetContextUsage(ctx context.Context) (json.RawMessage, error) {
-	if err := c.requireEngine(); err != nil {
+	engine, err := c.requireEngine()
+	if err != nil {
 		return nil, err
 	}
 
-	return c.engine.GetContextUsage(ctx)
+	return engine.GetContextUsage(ctx)
 }
 
 // GetServerInfo returns the cached initialize result (available commands, output
 // styles, server capabilities) obtained during Connect, or nil before Connect.
 func (c *Client) GetServerInfo() json.RawMessage {
-	if c.engine == nil {
+	c.mu.Lock()
+	engine := c.engine
+	c.mu.Unlock()
+
+	if engine == nil {
 		return nil
 	}
 
-	return c.engine.GetServerInfo()
+	return engine.GetServerInfo()
 }
 
 // Close shuts the session down: it closes the engine and transport (reaping the
 // subprocess) and removes any materialized resume directory. It is idempotent
 // and safe to defer immediately after a successful Connect.
 func (c *Client) Close() error {
-	var err error
+	c.mu.Lock()
+	engine := c.engine
+	materialized := c.materialized
+	c.engine = nil
+	c.tr = nil
+	c.materialized = nil
+	c.connected = false
+	c.mu.Unlock()
 
-	if c.engine != nil {
-		err = c.engine.Close(context.Background())
-		c.engine = nil
+	var err error
+	if engine != nil {
+		err = engine.Close(context.Background())
 	}
 
-	c.tr = nil
-	c.connected = false
-
-	c.cleanupMaterialized()
+	if materialized != nil {
+		_ = materialized.Cleanup()
+	}
 
 	return err
 }
 
-// cleanupMaterialized removes the temp resume config dir, if one was created.
-func (c *Client) cleanupMaterialized() {
-	if c.materialized != nil {
-		_ = c.materialized.Cleanup()
-		c.materialized = nil
-	}
-}
+// requireEngine returns the live engine for a control operation, or an error if
+// the client is not connected. Reading the pointer under the lock keeps a
+// concurrent Close (which nils it) from racing the control call.
+func (c *Client) requireEngine() (*control.Engine, error) {
+	c.mu.Lock()
+	engine := c.engine
+	c.mu.Unlock()
 
-// requireEngine guards a control operation against an unconnected client.
-func (c *Client) requireEngine() error {
-	if c.engine == nil {
-		return &CLIConnectionError{Msg: "not connected; call Connect first"}
+	if engine == nil {
+		return nil, &CLIConnectionError{Msg: "not connected; call Connect first"}
 	}
 
-	return nil
+	return engine, nil
 }
