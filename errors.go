@@ -1,12 +1,12 @@
 package claude
 
 import (
-	"github.com/thanatorn/claude-agent-sdk-go/internal/config"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/control"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/conversation"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/errs"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/session"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/transport"
+	"github.com/chai-rs/go-claude/internal/config"
+	"github.com/chai-rs/go-claude/internal/control"
+	"github.com/chai-rs/go-claude/internal/conversation"
+	"github.com/chai-rs/go-claude/internal/errs"
+	"github.com/chai-rs/go-claude/internal/session"
+	"github.com/chai-rs/go-claude/internal/transport"
 )
 
 // ErrClaudeSDK is the umbrella sentinel every SDK error reports through

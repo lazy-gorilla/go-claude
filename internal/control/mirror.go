@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/conversation"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/session"
+	"github.com/chai-rs/go-claude/internal/conversation"
+	"github.com/chai-rs/go-claude/internal/session"
 )
 
 // ReportMirrorError surfaces a SessionStore.Append failure as a system message

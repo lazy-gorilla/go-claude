@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/config"
+	"github.com/chai-rs/go-claude/internal/config"
 )
 
 // newTestTransport builds a subprocessTransport pointed at a stub claude script,

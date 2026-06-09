@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/hook"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/permission"
+	"github.com/chai-rs/go-claude/internal/hook"
+	"github.com/chai-rs/go-claude/internal/permission"
 )
 
 // spawnInbound launches a goroutine to handle one inbound control_request and

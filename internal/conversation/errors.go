@@ -3,7 +3,7 @@ package conversation
 import (
 	"encoding/json"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/errs"
+	"github.com/chai-rs/go-claude/internal/errs"
 )
 
 // MessageParseError is raised when a known wire message type is malformed.

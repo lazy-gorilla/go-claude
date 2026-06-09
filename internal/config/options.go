@@ -1,10 +1,10 @@
 package config
 
 import (
-	"github.com/thanatorn/claude-agent-sdk-go/internal/hook"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/mcp"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/permission"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/session"
+	"github.com/chai-rs/go-claude/internal/hook"
+	"github.com/chai-rs/go-claude/internal/mcp"
+	"github.com/chai-rs/go-claude/internal/permission"
+	"github.com/chai-rs/go-claude/internal/session"
 )
 
 // SettingSource names a filesystem settings layer the CLI may load. Values are

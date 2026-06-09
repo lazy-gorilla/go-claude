@@ -9,7 +9,7 @@ import (
 	"log"
 	"strings"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 // toolUseInput is the decoded shape of a PreToolUse hook payload.

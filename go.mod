@@ -1,4 +1,4 @@
-module github.com/thanatorn/claude-agent-sdk-go
+module github.com/chai-rs/go-claude
 
 go 1.25.0
 

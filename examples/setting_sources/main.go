@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"log"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 // extractSlashCommands reads slash_commands from an init SystemMessage.

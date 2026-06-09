@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"log"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 // runQuery runs one prompt with the given options and reports cost and status.

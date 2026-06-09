@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/hook"
+	"github.com/chai-rs/go-claude/internal/hook"
 )
 
 // RegisteredHook pairs a generated callback ID with the HookCallback the

@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/hook"
+	"github.com/chai-rs/go-claude/internal/hook"
 )
 
 // TestInitializePayloadEmpty confirms the minimal payload carries a null hooks

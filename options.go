@@ -3,7 +3,7 @@ package claude
 import (
 	"encoding/json"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/config"
+	"github.com/chai-rs/go-claude/internal/config"
 )
 
 // Options is the ClaudeAgentOptions aggregate: every query option for a Claude

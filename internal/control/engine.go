@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/config"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/conversation"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/mcp"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/session"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/transport"
+	"github.com/chai-rs/go-claude/internal/config"
+	"github.com/chai-rs/go-claude/internal/conversation"
+	"github.com/chai-rs/go-claude/internal/mcp"
+	"github.com/chai-rs/go-claude/internal/session"
+	"github.com/chai-rs/go-claude/internal/transport"
 )
 
 // defaultControlTimeout bounds a control request that is not the initialize

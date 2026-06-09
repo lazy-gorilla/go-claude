@@ -14,7 +14,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/config"
+	"github.com/chai-rs/go-claude/internal/config"
 )
 
 // defaultMaxBufferSize bounds a single accumulated stdout frame (1 MiB),

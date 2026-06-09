@@ -12,7 +12,7 @@ import (
 	"log"
 	"time"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 // displayMessage prints a message in the shared compact format.

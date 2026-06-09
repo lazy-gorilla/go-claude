@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/hook"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/mcp"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/permission"
+	"github.com/chai-rs/go-claude/internal/hook"
+	"github.com/chai-rs/go-claude/internal/mcp"
+	"github.com/chai-rs/go-claude/internal/permission"
 )
 
 func strptr(s string) *string { return &s }

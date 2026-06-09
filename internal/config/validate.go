@@ -1,8 +1,8 @@
 package config
 
 import (
-	"github.com/thanatorn/claude-agent-sdk-go/internal/errs"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/session"
+	"github.com/chai-rs/go-claude/internal/errs"
+	"github.com/chai-rs/go-claude/internal/session"
 )
 
 // Error reports an invalid Options combination detected before subprocess

@@ -20,11 +20,11 @@ The SDK does **not** call the Anthropic API directly. It spawns the user-install
 ## Install
 
 ```sh
-go get github.com/thanatorn/claude-agent-sdk-go
+go get github.com/chai-rs/go-claude
 ```
 
 ```go
-import claude "github.com/thanatorn/claude-agent-sdk-go"
+import claude "github.com/chai-rs/go-claude"
 ```
 
 ## Quick start — one-shot `Query`
@@ -39,7 +39,7 @@ import (
 	"fmt"
 	"log"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 func main() {

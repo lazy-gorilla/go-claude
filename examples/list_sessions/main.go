@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 func main() {

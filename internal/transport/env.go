@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/config"
+	"github.com/chai-rs/go-claude/internal/config"
 )
 
 // entrypointValue identifies this SDK to the CLI via CLAUDE_CODE_ENTRYPOINT.

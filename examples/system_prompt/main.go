@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"log"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 // strptr returns a pointer to s, for SystemPromptPreset.Append.

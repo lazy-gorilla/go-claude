@@ -11,7 +11,7 @@ import (
 	"sort"
 	"testing"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 // Optional capability names accepted in the skipOptional argument. They mirror

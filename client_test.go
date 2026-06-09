@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 // TestErrorSentinelsReportThroughClaudeSDK confirms every re-exported error

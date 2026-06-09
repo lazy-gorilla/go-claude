@@ -8,7 +8,7 @@ package transport
 import (
 	"strconv"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/errs"
+	"github.com/chai-rs/go-claude/internal/errs"
 )
 
 // ErrCLINotFound is reported when the claude CLI cannot be located on PATH, via

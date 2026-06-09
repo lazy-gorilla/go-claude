@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/errs"
+	"github.com/chai-rs/go-claude/internal/errs"
 )
 
 func TestParseAssistantBlocks(t *testing.T) {

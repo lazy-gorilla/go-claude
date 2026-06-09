@@ -1,6 +1,6 @@
 # claude-agent-sdk-go — Capabilities & Limitations Report
 
-**Module:** `github.com/thanatorn/claude-agent-sdk-go` · **SDK version:** `0.1.0` (`doc.go:10`)
+**Module:** `github.com/chai-rs/go-claude` · **SDK version:** `0.1.0` (`doc.go:10`)
 **Date:** 2026-06-09 · **Status:** functionally complete, 0 commits, unreleased
 **Verification basis:** every row below was confirmed against source and/or a live run this session.
 

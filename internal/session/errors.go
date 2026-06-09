@@ -1,6 +1,6 @@
 package session
 
-import "github.com/thanatorn/claude-agent-sdk-go/internal/errs"
+import "github.com/chai-rs/go-claude/internal/errs"
 
 // ValidationError is reported for invalid option combinations detected before
 // subprocess spawn (mirrors Python's ValueError from session-store validation).

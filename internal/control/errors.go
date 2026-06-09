@@ -1,8 +1,8 @@
 package control
 
 import (
-	"github.com/thanatorn/claude-agent-sdk-go/internal/errs"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/transport"
+	"github.com/chai-rs/go-claude/internal/errs"
+	"github.com/chai-rs/go-claude/internal/transport"
 )
 
 // ProtocolError is reported when a control request fails: an error

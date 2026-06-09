@@ -10,7 +10,7 @@ import (
 	"log"
 	"math"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
+	claude "github.com/chai-rs/go-claude"
 )
 
 // numberArgs is the {a, b} input shared by the binary calculator tools.

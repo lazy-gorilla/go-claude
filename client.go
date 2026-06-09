@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/config"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/control"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/session"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/transport"
+	"github.com/chai-rs/go-claude/internal/config"
+	"github.com/chai-rs/go-claude/internal/control"
+	"github.com/chai-rs/go-claude/internal/session"
+	"github.com/chai-rs/go-claude/internal/transport"
 )
 
 // Client is the stateful, bidirectional entrypoint to the claude CLI, mirroring

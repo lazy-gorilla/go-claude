@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	claude "github.com/thanatorn/claude-agent-sdk-go"
-	"github.com/thanatorn/claude-agent-sdk-go/sessionstoretest"
+	claude "github.com/chai-rs/go-claude"
+	"github.com/chai-rs/go-claude/sessionstoretest"
 )
 
 // TestInMemoryStoreConformance runs the full conformance suite against the

@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/control"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/conversation"
-	"github.com/thanatorn/claude-agent-sdk-go/internal/session"
+	"github.com/chai-rs/go-claude/internal/control"
+	"github.com/chai-rs/go-claude/internal/conversation"
+	"github.com/chai-rs/go-claude/internal/session"
 )
 
 // MessageStream is a pull-based stream of conversation messages from one turn.

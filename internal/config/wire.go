@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/mcp"
+	"github.com/chai-rs/go-claude/internal/mcp"
 )
 
 // joinComma joins values with a comma, matching Python's ",".join.

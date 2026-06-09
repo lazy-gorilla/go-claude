@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/thanatorn/claude-agent-sdk-go/internal/errs"
+	"github.com/chai-rs/go-claude/internal/errs"
 )
 
 const fixSessionID = "550e8400-e29b-41d4-a716-446655440000"
