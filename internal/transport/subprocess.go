@@ -43,6 +43,23 @@ type subprocessTransport struct {
 	exitErr   error
 	cancel    context.CancelFunc
 	stderrBuf *syncBuffer
+
+	// waitOnce serializes cmd.Wait() so the read-loop's reap() and Close() can
+	// never call Wait() concurrently on the same *exec.Cmd. A double Wait
+	// deadlocks the loser forever on the process's once-written ctxResult
+	// channel, which previously hung Close() (and any deferred stream.Close()).
+	waitOnce sync.Once
+	waitErr  error
+}
+
+// waitProcess reaps the child exactly once, no matter how many goroutines call
+// it. The first caller runs cmd.Wait(); every other caller observes the cached
+// result. cmd is captured at Connect time so a concurrent Close() niling t.cmd
+// cannot turn this into a nil dereference.
+func (t *subprocessTransport) waitProcess(cmd *exec.Cmd) error {
+	t.waitOnce.Do(func() { t.waitErr = cmd.Wait() })
+
+	return t.waitErr
 }
 
 // New builds the default subprocess Transport from the resolved options. The CLI
@@ -377,7 +394,7 @@ func (t *subprocessTransport) yieldBufferOverflow(
 // reap waits for the process and yields *ProcessError on a non-zero exit. A
 // context-cancellation kill is reported as a process error too.
 func (t *subprocessTransport) reap(cmd *exec.Cmd, yield func(json.RawMessage, error) bool) {
-	err := cmd.Wait()
+	err := t.waitProcess(cmd)
 	unregisterChild(cmd)
 
 	code := exitCode(cmd, err)
@@ -429,7 +446,7 @@ func (t *subprocessTransport) Close() error {
 		t.cancel()
 	}
 
-	_ = t.cmd.Wait()
+	_ = t.waitProcess(t.cmd)
 	unregisterChild(t.cmd)
 
 	if t.stdout != nil {

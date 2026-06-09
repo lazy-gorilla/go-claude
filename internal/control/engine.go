@@ -58,6 +58,7 @@ type Engine struct {
 
 	out      chan conversation.Message
 	startOne sync.Once
+	started  atomic.Bool
 	closeOne sync.Once
 	closed   atomic.Bool
 
@@ -136,6 +137,7 @@ func (e *Engine) HasHooks() bool { return len(e.registeredHooks) > 0 }
 // Start launches the read loop goroutine. It is idempotent.
 func (e *Engine) Start(ctx context.Context) {
 	e.startOne.Do(func() {
+		e.started.Store(true)
 		go e.readLoop(ctx)
 	})
 }
@@ -532,7 +534,13 @@ func (e *Engine) Close(ctx context.Context) error {
 
 		err = e.tr.Close()
 
-		<-e.readDone
+		// Only wait for the read loop if Start actually launched it. A Connect
+		// that fails at the transport stage (bad CLI path, version check) tears
+		// down before Start, so readDone would never be closed and this wait
+		// would block forever — deadlocking the sole goroutine.
+		if e.started.Load() {
+			<-e.readDone
+		}
 	})
 
 	return err
