@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/chai-rs/go-claude/config"
+	"github.com/samber/lo"
 )
 
 // entrypointValue identifies this SDK to the CLI via CLAUDE_CODE_ENTRYPOINT.
@@ -51,10 +52,5 @@ func buildEnv(o *config.Options, cwd string) []string {
 		env["PWD"] = cwd
 	}
 
-	out := make([]string, 0, len(env))
-	for k, v := range env {
-		out = append(out, k+"="+v)
-	}
-
-	return out
+	return lo.MapToSlice(env, func(k, v string) string { return k + "=" + v })
 }

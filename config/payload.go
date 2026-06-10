@@ -1,10 +1,11 @@
 package config
 
 import (
-	"sort"
+	"slices"
 	"strconv"
 
 	"github.com/chai-rs/go-claude/hook"
+	"github.com/samber/lo"
 )
 
 // RegisteredHook pairs a generated callback ID with the HookCallback the
@@ -46,12 +47,9 @@ func (o *Options) InitializePayload() (map[string]any, []RegisteredHook) {
 	}
 
 	if len(o.Agents) > 0 {
-		agents := make(map[string]any, len(o.Agents))
-		for name, def := range o.Agents {
-			agents[name] = def.toWire()
-		}
-
-		payload["agents"] = agents
+		payload["agents"] = lo.MapValues(o.Agents, func(def AgentDefinition, _ string) any {
+			return def.toWire()
+		})
 	}
 
 	if eds := o.excludeDynamicSections(); eds != nil {
@@ -77,27 +75,20 @@ func (o *Options) buildHooksConfig(
 		return nil
 	}
 
-	events := make([]string, 0, len(o.Hooks))
-	for event := range o.Hooks {
-		events = append(events, string(event))
-	}
-
-	sort.Strings(events)
+	events := lo.Keys(o.Hooks)
+	slices.Sort(events)
 
 	config := map[string]any{}
 
 	for _, event := range events {
-		matchers := o.Hooks[hook.Event(event)]
+		matchers := o.Hooks[event]
 		if len(matchers) == 0 {
 			continue
 		}
 
-		entries := make([]map[string]any, 0, len(matchers))
-		for _, matcher := range matchers {
-			entries = append(entries, matcherToWire(matcher, next, registered))
-		}
-
-		config[event] = entries
+		config[string(event)] = lo.Map(matchers, func(matcher hook.Matcher, _ int) map[string]any {
+			return matcherToWire(matcher, next, registered)
+		})
 	}
 
 	return config

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/samber/lo"
 )
 
 // transcriptTypes are the entry types kept as fork transcript lines.
@@ -205,14 +207,13 @@ func ForkSessionViaStore(ctx context.Context, store Store, sessionID, directory,
 
 // decodeEntries unmarshals store entries into loose maps, skipping non-objects.
 func decodeEntries(entries []StoreEntry) []map[string]any {
-	out := make([]map[string]any, 0, len(entries))
-
-	for _, raw := range entries {
+	out := lo.FilterMap(entries, func(raw StoreEntry, _ int) (map[string]any, bool) {
 		var m map[string]any
-		if err := json.Unmarshal(raw, &m); err == nil && m != nil {
-			out = append(out, m)
-		}
-	}
+
+		err := json.Unmarshal(raw, &m)
+
+		return m, err == nil && m != nil
+	})
 
 	return out
 }

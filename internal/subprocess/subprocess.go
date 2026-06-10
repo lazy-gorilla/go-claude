@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/chai-rs/go-claude/config"
+	"github.com/samber/lo"
 )
 
 // defaultMaxBufferSize bounds a single accumulated stdout frame (1 MiB),
@@ -66,15 +67,10 @@ func (t *subprocessTransport) waitProcess(cmd *exec.Cmd) error {
 // New builds the default subprocess Transport from the resolved options. The CLI
 // path is resolved lazily on Connect so construction never fails.
 func New(opts *config.Options) Transport {
-	maxBuf := defaultMaxBufferSize
-	if opts.MaxBufferSize != nil {
-		maxBuf = *opts.MaxBufferSize
-	}
-
 	return &subprocessTransport{
 		opts:          opts,
 		cwd:           opts.CWD,
-		maxBufferSize: maxBuf,
+		maxBufferSize: lo.FromPtrOr(opts.MaxBufferSize, defaultMaxBufferSize),
 	}
 }
 

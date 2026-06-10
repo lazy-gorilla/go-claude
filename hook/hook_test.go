@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+
+	"github.com/samber/lo"
 )
 
 func TestSyncOutputMarshalKeys(t *testing.T) {
-	cont := false
 	out := &SyncHookJSONOutput{
-		Continue: &cont,
+		Continue: lo.ToPtr(false),
 		Decision: "block",
 		Reason:   "nope",
 		HookSpecificOutput: &PreToolUseHookSpecificOutput{

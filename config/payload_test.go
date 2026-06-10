@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/chai-rs/go-claude/hook"
+	"github.com/samber/lo"
 )
 
 // TestInitializePayloadEmpty confirms the minimal payload carries a null hooks
@@ -191,9 +192,9 @@ func TestInitializePayloadAgents(t *testing.T) {
 				Prompt:          "You review.",
 				Tools:           []string{"Read"},
 				DisallowedTools: []string{"Bash"},
-				Model:           strptr("opus"),
+				Model:           lo.ToPtr("opus"),
 				Memory:          AgentMemoryProject,
-				MaxTurns:        intptr(5),
+				MaxTurns:        lo.ToPtr(5),
 			},
 		},
 	}
@@ -233,11 +234,10 @@ func TestInitializePayloadAgents(t *testing.T) {
 // TestInitializePayloadExcludeDynamicSections confirms the preset flag rides on
 // the payload, and is absent for non-preset prompts.
 func TestInitializePayloadExcludeDynamicSections(t *testing.T) {
-	yes := true
 	o := &Options{
 		SystemPrompt: &SystemPromptPreset{
 			Preset:                 "claude_code",
-			ExcludeDynamicSections: &yes,
+			ExcludeDynamicSections: lo.ToPtr(true),
 		},
 	}
 

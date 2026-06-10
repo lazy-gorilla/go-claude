@@ -12,6 +12,7 @@ import (
 	"github.com/chai-rs/go-claude/conversation"
 	"github.com/chai-rs/go-claude/internal/control"
 	"github.com/chai-rs/go-claude/internal/sessionrt"
+	"github.com/samber/lo"
 )
 
 // MessageStream is a pull-based stream of conversation messages from one turn.
@@ -168,11 +169,7 @@ func (s *MessageStream) Stats() StreamStats {
 	s.statsMu.Lock()
 	defer s.statsMu.Unlock()
 
-	pending := make([]string, 0, len(s.pendingTools))
-	for id := range s.pendingTools {
-		pending = append(pending, id)
-	}
-
+	pending := lo.Keys(s.pendingTools)
 	sort.Strings(pending)
 
 	return StreamStats{

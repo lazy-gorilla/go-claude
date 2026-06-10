@@ -7,6 +7,7 @@ import (
 
 	"github.com/chai-rs/go-claude/hook"
 	"github.com/chai-rs/go-claude/permission"
+	"github.com/samber/lo"
 )
 
 // spawnInbound launches a goroutine to handle one inbound control_request and
@@ -147,12 +148,8 @@ func permissionWireResponse(r permission.Result, originalInput json.RawMessage) 
 		}
 
 		if v.UpdatedPermissions != nil {
-			ups := make([]map[string]any, 0, len(v.UpdatedPermissions))
-			for _, p := range v.UpdatedPermissions {
-				ups = append(ups, p.ToDict())
-			}
-
-			out["updatedPermissions"] = ups
+			out["updatedPermissions"] = lo.Map(v.UpdatedPermissions,
+				func(p permission.Update, _ int) map[string]any { return p.ToDict() })
 		}
 
 		return out, nil
@@ -185,26 +182,24 @@ func decodeSuggestions(raw json.RawMessage) []permission.Update {
 		return nil
 	}
 
-	ups := make([]permission.Update, 0, len(items))
-	for _, it := range items {
-		ups = append(ups, it.toUpdate())
-	}
-
-	return ups
+	return lo.Map(items, func(it suggestionWire, _ int) permission.Update { return it.toUpdate() })
 }
 
 // suggestionWire mirrors the control-protocol shape of one permission
 // suggestion (the inverse of PermissionUpdate.ToDict).
 type suggestionWire struct {
-	Type        string `json:"type"`
-	Destination string `json:"destination"`
-	Behavior    string `json:"behavior"`
-	Mode        string `json:"mode"`
-	Rules       []struct {
-		ToolName    string  `json:"toolName"`
-		RuleContent *string `json:"ruleContent"`
-	} `json:"rules"`
-	Directories []string `json:"directories"`
+	Type        string               `json:"type"`
+	Destination string               `json:"destination"`
+	Behavior    string               `json:"behavior"`
+	Mode        string               `json:"mode"`
+	Rules       []suggestionRuleWire `json:"rules"`
+	Directories []string             `json:"directories"`
+}
+
+// suggestionRuleWire is one rule entry inside a permission suggestion.
+type suggestionRuleWire struct {
+	ToolName    string  `json:"toolName"`
+	RuleContent *string `json:"ruleContent"`
 }
 
 func (s suggestionWire) toUpdate() permission.Update {
@@ -215,10 +210,11 @@ func (s suggestionWire) toUpdate() permission.Update {
 		Directories: s.Directories,
 		Destination: s.Destination,
 	}
-	for _, r := range s.Rules {
-		up.Rules = append(up.Rules, permission.RuleValue{
-			ToolName:    r.ToolName,
-			RuleContent: r.RuleContent,
+	// Preserve nil for absent/empty rules: CanUseTool callbacks may
+	// distinguish Suggestions[i].Rules == nil, and lo.Map always allocates.
+	if len(s.Rules) > 0 {
+		up.Rules = lo.Map(s.Rules, func(r suggestionRuleWire, _ int) permission.RuleValue {
+			return permission.RuleValue{ToolName: r.ToolName, RuleContent: r.RuleContent}
 		})
 	}
 

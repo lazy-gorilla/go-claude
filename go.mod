@@ -6,3 +6,5 @@ module github.com/chai-rs/go-claude
 go 1.25.8
 
 require golang.org/x/text v0.38.0
+
+require github.com/samber/lo v1.53.0

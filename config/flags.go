@@ -6,6 +6,9 @@ import (
 	"os"
 	"sort"
 	"strconv"
+
+	"github.com/chai-rs/go-claude/mcpserver"
+	"github.com/samber/lo"
 )
 
 // ToFlags renders the Options into the exact CLI argv (excluding the executable
@@ -173,10 +176,9 @@ func (o *Options) appendMCPConfig(cmd []string) []string {
 		return cmd
 	}
 
-	servers := make(map[string]any, len(o.MCPServers))
-	for name, cfg := range o.MCPServers {
-		servers[name] = mcpServerToWire(cfg)
-	}
+	servers := lo.MapValues(o.MCPServers, func(cfg mcpserver.ServerConfig, _ string) any {
+		return mcpServerToWire(cfg)
+	})
 
 	blob, err := json.Marshal(map[string]any{"mcpServers": servers})
 	if err != nil {
@@ -230,11 +232,7 @@ func (o *Options) appendExtraArgs(cmd []string) []string {
 		return cmd
 	}
 
-	keys := make([]string, 0, len(o.ExtraArgs))
-	for k := range o.ExtraArgs {
-		keys = append(keys, k)
-	}
-
+	keys := lo.Keys(o.ExtraArgs)
 	sort.Strings(keys)
 
 	for _, k := range keys {

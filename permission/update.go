@@ -1,5 +1,7 @@
 package permission
 
+import "github.com/samber/lo"
+
 // UpdateType discriminates the kinds of permission mutation.
 type UpdateType = string
 
@@ -60,12 +62,7 @@ func (p Update) ToDict() map[string]any {
 
 	switch p.Type {
 	case UpdateAddRules, UpdateReplaceRules, UpdateRemoveRules:
-		rules := make([]map[string]any, 0, len(p.Rules))
-		for _, r := range p.Rules {
-			rules = append(rules, r.ToDict())
-		}
-
-		m["rules"] = rules
+		m["rules"] = lo.Map(p.Rules, func(r RuleValue, _ int) map[string]any { return r.ToDict() })
 		if p.Behavior != "" {
 			m["behavior"] = p.Behavior
 		}

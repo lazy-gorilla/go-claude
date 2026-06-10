@@ -13,6 +13,7 @@ import (
 	"github.com/chai-rs/go-claude/internal/sessionrt"
 	"github.com/chai-rs/go-claude/internal/subprocess"
 	"github.com/chai-rs/go-claude/transport"
+	"github.com/samber/lo"
 )
 
 // Client is the stateful, bidirectional entrypoint to the claude CLI, mirroring
@@ -211,14 +212,7 @@ func transportFor(o *config.Options) (transport.Transport, error) {
 // withConfigDir returns a copy of env with CLAUDE_CONFIG_DIR set to dir so the
 // subprocess reads the materialized resume layout.
 func withConfigDir(env map[string]string, dir string) map[string]string {
-	out := make(map[string]string, len(env)+1)
-	for k, v := range env {
-		out[k] = v
-	}
-
-	out["CLAUDE_CONFIG_DIR"] = dir
-
-	return out
+	return lo.Assign(env, map[string]string{"CLAUDE_CONFIG_DIR": dir})
 }
 
 // startConnected connects the transport, wires the mirror batcher, starts the

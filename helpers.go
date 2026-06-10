@@ -1,13 +1,5 @@
 package claude
 
-// Ptr returns a pointer to v. The API mirrors the Python SDK's optional
-// (None-able) fields as pointer-typed scalars — SetModel's *string,
-// AgentDefinition.Model, paging limits — and Go has no address-of-literal, so
-// this saves every caller from writing the same one-line helper.
-//
-//	c.SetModel(ctx, claude.Ptr("claude-opus-4-8"))
-func Ptr[T any](v T) *T { return &v }
-
 // WithSystemPromptText sets a fully custom system prompt from a plain string,
 // the common case of WithSystemPrompt(&SystemPromptString{Text: …}).
 func WithSystemPromptText(text string) Option {

@@ -9,10 +9,8 @@ import (
 	"log"
 
 	claude "github.com/chai-rs/go-claude"
+	"github.com/samber/lo"
 )
-
-// strptr returns a pointer to s, for SystemPromptPreset.Append.
-func strptr(s string) *string { return &s }
 
 // runQuery runs one prompt with an optional system-prompt union and prints the
 // assistant text. A nil sp means no system prompt (vanilla Claude).
@@ -77,7 +75,7 @@ func main() {
 		"Preset System Prompt with Append",
 		&claude.SystemPromptPreset{
 			Preset: "claude_code",
-			Append: strptr("Always end your response with a fun fact."),
+			Append: lo.ToPtr("Always end your response with a fun fact."),
 		},
 	); err != nil {
 		log.Fatal(err)

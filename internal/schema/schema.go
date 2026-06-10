@@ -13,6 +13,8 @@ import (
 	"reflect"
 	"strings"
 	"time"
+
+	"github.com/samber/lo"
 )
 
 // ForType derives the JSON Schema for T. See For.
@@ -205,13 +207,7 @@ func applyTagMetadata(node map[string]any, tag string) {
 			node["description"] = strings.TrimPrefix(part, "description=")
 		case strings.HasPrefix(part, "enum="):
 			values := strings.Split(strings.TrimPrefix(part, "enum="), "|")
-
-			enum := make([]any, 0, len(values))
-			for _, v := range values {
-				enum = append(enum, v)
-			}
-
-			node["enum"] = enum
+			node["enum"] = lo.ToAnySlice(values)
 		}
 	}
 }

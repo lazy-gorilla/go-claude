@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Adopted github.com/samber/lo for collection and pointer plumbing
+  (lo.Map/Keys/FilterMap/MapToSlice/MapValues/KeyBy/ToAnySlice/Assign,
+  lo.ToPtr/lo.FromPtrOr). +1 module, 0 new transitive modules.
+
+### Removed
+- `claude.Ptr` — use `lo.ToPtr` directly (same signature and semantics).
+
 ## [0.2.0] - 2026-06-10
 
 ### Added

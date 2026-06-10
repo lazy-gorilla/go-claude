@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	claude "github.com/chai-rs/go-claude"
+	"github.com/samber/lo"
 )
 
 // Optional capability names accepted in the skipOptional argument. They mirror
@@ -422,12 +423,9 @@ func entries(raws ...string) []claude.SessionStoreEntry {
 		return nil
 	}
 
-	out := make([]claude.SessionStoreEntry, 0, len(raws))
-	for _, r := range raws {
-		out = append(out, claude.SessionStoreEntry(json.RawMessage(r)))
-	}
-
-	return out
+	return lo.Map(raws, func(r string, _ int) claude.SessionStoreEntry {
+		return claude.SessionStoreEntry(json.RawMessage(r))
+	})
 }
 
 // subkeyOf returns key with the given subpath set.
@@ -576,12 +574,7 @@ func assertCount[T any](t *testing.T, got []T, want int) {
 }
 
 func sessionIDs(sessions []claude.SessionStoreListEntry) []string {
-	ids := make([]string, 0, len(sessions))
-	for _, s := range sessions {
-		ids = append(ids, s.SessionID)
-	}
-
-	return ids
+	return lo.Map(sessions, func(s claude.SessionStoreListEntry, _ int) string { return s.SessionID })
 }
 
 func contains(haystack []string, needle string) bool {

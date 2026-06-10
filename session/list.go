@@ -5,17 +5,15 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/samber/lo"
 )
 
 // sortedKeys returns the keys of m in deterministic ascending order. The
 // lite-parse path extracts fields by name, so object key order does not affect
 // correctness; sorting keeps serialization deterministic.
 func sortedKeys(m map[string]json.RawMessage) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-
+	keys := lo.Keys(m)
 	sort.Strings(keys)
 
 	return keys

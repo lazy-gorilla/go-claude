@@ -12,9 +12,8 @@ import (
 	"github.com/chai-rs/go-claude/hook"
 	"github.com/chai-rs/go-claude/mcpserver"
 	"github.com/chai-rs/go-claude/permission"
+	"github.com/samber/lo"
 )
-
-func strptr(s string) *string { return &s }
 
 // TestToFlagsGolden asserts the exact argv for a fully-populated Options,
 // pinning the field-by-field flag order against the Python builder.
@@ -28,8 +27,8 @@ func TestToFlagsGolden(t *testing.T) {
 		Tools:           ToolsList("Bash", "Read"),
 		AllowedTools:    []string{"Edit"},
 		DisallowedTools: []string{"WebSearch", "WebFetch"},
-		MaxTurns:        intptr(10),
-		MaxBudgetUSD:    floatptr(2.5),
+		MaxTurns:        lo.ToPtr(10),
+		MaxBudgetUSD:    lo.ToPtr(2.5),
 		Model:           "claude-sonnet-4-5",
 		FallbackModel:   "claude-haiku-4-5",
 		Betas:           []SdkBeta{BetaContext1M, "other-beta"},
@@ -52,7 +51,7 @@ func TestToFlagsGolden(t *testing.T) {
 		Plugins:        []SdkPluginConfig{LocalPlugin("/plug/one"), LocalPlugin("/plug/two")},
 		ExtraArgs: map[string]*string{
 			"zzz-flag":  nil,
-			"aaa-value": strptr("hello"),
+			"aaa-value": lo.ToPtr("hello"),
 		},
 		Thinking: &ThinkingConfigAdaptive{Display: ThinkingDisplaySummarized},
 		Effort:   EffortHigh,
@@ -323,14 +322,14 @@ func TestThinkingVariants(t *testing.T) {
 		},
 		{
 			name: "fallback-max-tokens",
-			o:    &Options{MaxThinkingTokens: intptr(4096)},
+			o:    &Options{MaxThinkingTokens: lo.ToPtr(4096)},
 			want: []string{"--max-thinking-tokens", "4096"},
 		},
 		{
 			name: "thinking-wins-over-fallback",
 			o: &Options{
 				Thinking:          &ThinkingConfigDisabled{},
-				MaxThinkingTokens: intptr(4096),
+				MaxThinkingTokens: lo.ToPtr(4096),
 			},
 			want: []string{"--thinking", "disabled"},
 		},
@@ -349,10 +348,9 @@ func TestThinkingVariants(t *testing.T) {
 // TestSettingsValueMergesSandbox confirms that a sandbox merges into a settings
 // JSON object and that a plain settings string passes through unchanged.
 func TestSettingsValueMergesSandbox(t *testing.T) {
-	enabled := true
 	o := &Options{
 		Settings: `{"foo":"bar"}`,
-		Sandbox:  &SandboxSettings{Enabled: &enabled},
+		Sandbox:  &SandboxSettings{Enabled: lo.ToPtr(true)},
 	}
 	v, err := o.settingsValue()
 	if err != nil {
@@ -384,7 +382,6 @@ func TestSettingsValueMergesSandbox(t *testing.T) {
 // and merged with the sandbox (the sandbox key wins) instead of being silently
 // replaced by the sandbox object alone.
 func TestSettingsFilePathMergesSandbox(t *testing.T) {
-	enabled := true
 	path := filepath.Join(t.TempDir(), "settings.json")
 	body := []byte(`{"foo":"bar","sandbox":{"enabled":false}}`)
 	if err := os.WriteFile(path, body, 0o600); err != nil {
@@ -393,7 +390,7 @@ func TestSettingsFilePathMergesSandbox(t *testing.T) {
 
 	o := &Options{
 		Settings: path,
-		Sandbox:  &SandboxSettings{Enabled: &enabled},
+		Sandbox:  &SandboxSettings{Enabled: lo.ToPtr(true)},
 	}
 
 	v, err := o.settingsValue()
@@ -424,7 +421,6 @@ func TestSettingsFilePathMergesSandbox(t *testing.T) {
 // surfaces a descriptive error, and that ToFlags then passes the raw value
 // through verbatim so the CLI reports the failure.
 func TestSettingsFilePathErrors(t *testing.T) {
-	enabled := true
 	dir := t.TempDir()
 
 	broken := filepath.Join(dir, "broken.json")
@@ -444,7 +440,7 @@ func TestSettingsFilePathErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			o := &Options{
 				Settings: tt.path,
-				Sandbox:  &SandboxSettings{Enabled: &enabled},
+				Sandbox:  &SandboxSettings{Enabled: lo.ToPtr(true)},
 			}
 
 			if _, err := o.settingsValue(); err == nil {
@@ -483,8 +479,8 @@ func TestSessionMirrorFlag(t *testing.T) {
 // TestExtraArgsSorted confirms deterministic (sorted) extra-args order.
 func TestExtraArgsSorted(t *testing.T) {
 	o := &Options{ExtraArgs: map[string]*string{
-		"b": strptr("2"),
-		"a": strptr("1"),
+		"b": lo.ToPtr("2"),
+		"a": lo.ToPtr("1"),
 		"c": nil,
 	}}
 	got := o.appendExtraArgs(nil)
@@ -540,9 +536,6 @@ func TestTimeoutRendersSeconds(t *testing.T) {
 		t.Fatalf("timeout seconds=%d", int(m.Timeout.Seconds()))
 	}
 }
-
-func intptr(n int) *int           { return &n }
-func floatptr(f float64) *float64 { return &f }
 
 func hasFlag(argv []string, flag string) bool {
 	for _, a := range argv {

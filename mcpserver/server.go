@@ -1,6 +1,10 @@
 package mcpserver
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/samber/lo"
+)
 
 // ServerConfig is the sealed union of MCP server configurations passed to
 // ClaudeAgentOptions.McpServers. Consume via a type switch on the concrete
@@ -85,12 +89,7 @@ func CreateSdkMcpServer(name, version string, tools []*SdkMcpTool) *SDKServerCon
 
 // toolIndex returns a map from tool name to *SdkMcpTool for O(1) dispatch.
 func (s *SDKServerConfig) toolIndex() map[string]*SdkMcpTool {
-	idx := make(map[string]*SdkMcpTool, len(s.Tools))
-	for _, t := range s.Tools {
-		idx[t.Name] = t
-	}
-
-	return idx
+	return lo.KeyBy(s.Tools, func(t *SdkMcpTool) string { return t.Name })
 }
 
 // defaultInputSchema is the minimal valid JSON Schema substituted for tools
@@ -107,19 +106,18 @@ func (s *SDKServerConfig) toolsListResult() (json.RawMessage, error) {
 		InputSchema json.RawMessage `json:"inputSchema"`
 	}
 
-	items := make([]toolWire, 0, len(s.Tools))
-	for _, t := range s.Tools {
+	items := lo.Map(s.Tools, func(t *SdkMcpTool, _ int) toolWire {
 		schema := t.InputSchema
 		if len(schema) == 0 {
 			schema = json.RawMessage(defaultInputSchema)
 		}
 
-		items = append(items, toolWire{
+		return toolWire{
 			Name:        t.Name,
 			Description: t.Description,
 			InputSchema: schema,
-		})
-	}
+		}
+	})
 
 	type result struct {
 		Tools []toolWire `json:"tools"`

@@ -16,6 +16,7 @@ import (
 	"github.com/chai-rs/go-claude/permission"
 	"github.com/chai-rs/go-claude/sdkerr"
 	"github.com/chai-rs/go-claude/transport"
+	"github.com/samber/lo"
 )
 
 // scriptedTransport is an in-memory transport.Transport for tests. The test
@@ -471,7 +472,6 @@ func TestUnknownMessageDroppedKnownForwarded(t *testing.T) {
 func TestInboundHookCallbackRouted(t *testing.T) {
 	t.Parallel()
 
-	cont := true
 	matcher := hook.Matcher{
 		Hooks: []hook.Callback{
 			func(
@@ -484,7 +484,7 @@ func TestInboundHookCallbackRouted(t *testing.T) {
 					t.Errorf("expected PreToolUse, got %q", input.HookEventName)
 				}
 
-				return &hook.SyncHookJSONOutput{Continue: &cont}, nil
+				return &hook.SyncHookJSONOutput{Continue: lo.ToPtr(true)}, nil
 			},
 		},
 	}
