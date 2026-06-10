@@ -3,9 +3,10 @@ package control
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
-	"github.com/chai-rs/go-claude/internal/hook"
-	"github.com/chai-rs/go-claude/internal/permission"
+	"github.com/chai-rs/go-claude/hook"
+	"github.com/chai-rs/go-claude/permission"
 )
 
 // spawnInbound launches a goroutine to handle one inbound control_request and
@@ -124,7 +125,50 @@ func (e *Engine) handleCanUseTool(ctx context.Context, body json.RawMessage) (ma
 		return nil, err
 	}
 
-	return permission.WireResponse(result, req.Input)
+	return permissionWireResponse(result, req.Input)
+}
+
+// permissionWireResponse renders a permission Result into the control_response
+// payload the CLI expects. For an allow with no rewrite, updatedInput falls
+// back to the tool's original input, matching the Python SDK. It lives here —
+// not in the permission vocabulary package — because it is control-protocol
+// encoding and this is its only caller.
+func permissionWireResponse(r permission.Result, originalInput json.RawMessage) (map[string]any, error) {
+	switch v := r.(type) {
+	case *permission.ResultAllow:
+		in := v.UpdatedInput
+		if in == nil {
+			in = originalInput
+		}
+
+		out := map[string]any{
+			"behavior":     "allow",
+			"updatedInput": in,
+		}
+
+		if v.UpdatedPermissions != nil {
+			ups := make([]map[string]any, 0, len(v.UpdatedPermissions))
+			for _, p := range v.UpdatedPermissions {
+				ups = append(ups, p.ToDict())
+			}
+
+			out["updatedPermissions"] = ups
+		}
+
+		return out, nil
+	case *permission.ResultDeny:
+		out := map[string]any{
+			"behavior": "deny",
+			"message":  v.Message,
+		}
+		if v.Interrupt {
+			out["interrupt"] = true
+		}
+
+		return out, nil
+	default:
+		return nil, fmt.Errorf("unknown permission result type %T", r)
+	}
 }
 
 // decodeSuggestions parses the permission_suggestions array into

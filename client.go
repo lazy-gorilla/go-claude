@@ -3,13 +3,16 @@ package claude
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 
-	"github.com/chai-rs/go-claude/internal/config"
+	"github.com/chai-rs/go-claude/config"
+	"github.com/chai-rs/go-claude/conversation"
 	"github.com/chai-rs/go-claude/internal/control"
-	"github.com/chai-rs/go-claude/internal/session"
-	"github.com/chai-rs/go-claude/internal/transport"
+	"github.com/chai-rs/go-claude/internal/sessionrt"
+	"github.com/chai-rs/go-claude/internal/subprocess"
+	"github.com/chai-rs/go-claude/transport"
 )
 
 // Client is the stateful, bidirectional entrypoint to the claude CLI, mirroring
@@ -40,7 +43,7 @@ type Client struct {
 	mu           sync.Mutex
 	tr           transport.Transport
 	engine       *control.Engine
-	materialized *session.MaterializedResume
+	materialized *sessionrt.MaterializedResume
 	connected    bool
 }
 
@@ -55,6 +58,29 @@ func NewClient(opts ...Option) (*Client, error) {
 	}
 
 	return &Client{opts: o}, nil
+}
+
+// WithClient connects a Client, runs fn with it, and always closes it — the
+// Go analogue of Python's "async with ClaudeSDKClient(...)". Connect failure
+// returns without invoking fn; fn's error and Close's error are joined.
+//
+//	err := claude.WithClient(ctx, func(c *claude.Client) error {
+//	    stream, err := c.Query(ctx, "hello")
+//	    ...
+//	}, claude.WithModel("claude-sonnet-4-5"))
+func WithClient(ctx context.Context, fn func(*Client) error, opts ...Option) (err error) {
+	c, err := NewClient(opts...)
+	if err != nil {
+		return err
+	}
+
+	if err := c.Connect(ctx); err != nil {
+		return err
+	}
+
+	defer func() { err = errors.Join(err, c.Close()) }()
+
+	return fn(c)
 }
 
 // NewClientWithOptions builds a Client from an already-constructed *Options
@@ -126,7 +152,7 @@ func (c *Client) materialize(ctx context.Context) error {
 		return nil
 	}
 
-	m, err := session.Materialize(ctx, session.MaterializeOptions{
+	m, err := sessionrt.Materialize(ctx, sessionrt.MaterializeOptions{
 		Store:                c.opts.SessionStore,
 		Resume:               c.opts.Resume,
 		ContinueConversation: c.opts.ContinueConversation,
@@ -169,13 +195,14 @@ func (c *Client) effectiveOptions() *config.Options {
 // *ConfigError), otherwise the default subprocess transport.
 func transportFor(o *config.Options) (transport.Transport, error) {
 	if o.Transport == nil {
-		return transport.New(o), nil
+		return subprocess.New(o), nil
 	}
 
 	tr, ok := o.Transport.(transport.Transport)
 	if !ok {
 		return nil, &ConfigError{Msg: fmt.Sprintf(
-			"WithTransport value of type %T does not implement claude.Transport", o.Transport)}
+			"WithTransport value of type %T does not implement claude.Transport", o.Transport,
+		)}
 	}
 
 	return tr, nil
@@ -222,7 +249,7 @@ func (c *Client) attachMirror(effective *config.Options) {
 	}
 
 	projectsDir := projectsDirForMirror(c.materialized)
-	batcher := session.NewTranscriptMirrorBatcher(
+	batcher := sessionrt.NewTranscriptMirrorBatcher(
 		effective.SessionStore,
 		projectsDir,
 		c.engine.ReportMirrorError,
@@ -268,11 +295,56 @@ func (c *Client) Query(ctx context.Context, prompt string) (*MessageStream, erro
 	return newMessageStream(engine), nil
 }
 
+// QueryBlocks starts a turn from typed content blocks and returns the
+// MessageStream carrying the reply, exactly as Query does for a plain string.
+// Accepted blocks: *TextBlock, *ToolResultBlock, and *RawBlock (verbatim
+// passthrough for block types the SDK does not model yet, e.g. images).
+// Output-only blocks (*ThinkingBlock, *ToolUseBlock, *ServerToolUseBlock,
+// *ServerToolResultBlock) are rejected with a *ConfigError before anything is
+// written. Ignoring the returned stream is safe: the engine multiplexes one
+// message channel, so the reply can also be consumed from a previously
+// obtained stream.
+func (c *Client) QueryBlocks(ctx context.Context, blocks ...ContentBlock) (*MessageStream, error) {
+	c.mu.Lock()
+	tr, engine, connected := c.tr, c.engine, c.connected
+	c.mu.Unlock()
+
+	if !connected || tr == nil {
+		return nil, &CLIConnectionError{Msg: "not connected; call Connect first"}
+	}
+
+	content, err := conversation.EncodeUserBlocks(blocks)
+	if err != nil {
+		return nil, &ConfigError{Msg: "QueryBlocks: " + err.Error()}
+	}
+
+	msg := map[string]any{
+		"type":               "user",
+		"message":            map[string]any{"role": "user", "content": json.RawMessage(content)},
+		"parent_tool_use_id": nil,
+		"session_id":         "default",
+	}
+
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		return nil, &CLIConnectionError{Msg: "marshal user message", Err: err}
+	}
+
+	if err := tr.Write(ctx, append(payload, '\n')); err != nil {
+		return nil, err
+	}
+
+	return newMessageStream(engine), nil
+}
+
 // Send streams one user-message frame on an already-connected session, for
 // multi-turn streaming input. msg is a raw user-message object (e.g.
 // {"type":"user","message":{"role":"user","content":"…"}}); a missing
 // session_id is defaulted to "default". Consume the reply via the MessageStream
-// returned by the original Query (the engine multiplexes one stream).
+// returned by the original Query (the engine multiplexes one stream). Send is
+// the raw escape hatch (the Go analogue of Python's AsyncIterable[dict]
+// streaming-input path); prefer Query for plain text and QueryBlocks for typed
+// content.
 func (c *Client) Send(ctx context.Context, msg json.RawMessage) error {
 	c.mu.Lock()
 	tr, connected := c.tr, c.connected

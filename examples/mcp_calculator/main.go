@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"math"
@@ -13,155 +12,79 @@ import (
 	claude "github.com/chai-rs/go-claude"
 )
 
-// numberArgs is the {a, b} input shared by the binary calculator tools.
+// numberArgs is the {a, b} input shared by the binary calculator tools. The
+// JSON Schema each tool advertises is derived from this struct by NewToolFor.
 type numberArgs struct {
 	A float64 `json:"a"`
 	B float64 `json:"b"`
 }
 
-// textResult builds a single-text-block ToolResult.
-func textResult(text string) *claude.ToolResult {
-	return &claude.ToolResult{
-		Content: []any{map[string]any{"type": "text", "text": text}},
-	}
-}
-
-// errorResult builds a single-text-block ToolResult flagged as an error.
-func errorResult(text string) *claude.ToolResult {
-	return &claude.ToolResult{
-		Content: []any{map[string]any{"type": "text", "text": text}},
-		IsError: true,
-	}
-}
-
-// binaryArgsSchema is the JSON Schema for a two-number tool input.
-var binaryArgsSchema = json.RawMessage(`{
-  "type": "object",
-  "properties": {"a": {"type": "number"}, "b": {"type": "number"}},
-  "required": ["a", "b"]
-}`)
-
-// buildCalculator constructs the calculator SDK MCP server.
+// buildCalculator constructs the calculator SDK MCP server. Every tool is
+// declared with NewToolFor: the schema comes from the args struct and the
+// handler receives typed args — no hand-written schema strings, no manual
+// unmarshaling.
 func buildCalculator() (*claude.McpSdkServerConfig, error) {
-	add, err := claude.NewTool(
-		"add",
-		func(_ context.Context, raw json.RawMessage) (*claude.ToolResult, error) {
-			var a numberArgs
-			if err := json.Unmarshal(raw, &a); err != nil {
-				return nil, err
-			}
-
-			return textResult(fmt.Sprintf("%v + %v = %v", a.A, a.B, a.A+a.B)), nil
-		},
-		claude.WithToolDescription("Add two numbers"),
-		claude.WithToolInputSchema(binaryArgsSchema),
-	)
+	add, err := claude.NewToolFor("add", "Add two numbers",
+		func(_ context.Context, a numberArgs) (*claude.ToolResult, error) {
+			return claude.TextResult(fmt.Sprintf("%v + %v = %v", a.A, a.B, a.A+a.B)), nil
+		})
 	if err != nil {
 		return nil, err
 	}
 
-	subtract, err := claude.NewTool(
-		"subtract",
-		func(_ context.Context, raw json.RawMessage) (*claude.ToolResult, error) {
-			var a numberArgs
-			if err := json.Unmarshal(raw, &a); err != nil {
-				return nil, err
-			}
-
-			return textResult(fmt.Sprintf("%v - %v = %v", a.A, a.B, a.A-a.B)), nil
-		},
-		claude.WithToolDescription("Subtract one number from another"),
-		claude.WithToolInputSchema(binaryArgsSchema),
-	)
+	subtract, err := claude.NewToolFor("subtract", "Subtract one number from another",
+		func(_ context.Context, a numberArgs) (*claude.ToolResult, error) {
+			return claude.TextResult(fmt.Sprintf("%v - %v = %v", a.A, a.B, a.A-a.B)), nil
+		})
 	if err != nil {
 		return nil, err
 	}
 
-	multiply, err := claude.NewTool(
-		"multiply",
-		func(_ context.Context, raw json.RawMessage) (*claude.ToolResult, error) {
-			var a numberArgs
-			if err := json.Unmarshal(raw, &a); err != nil {
-				return nil, err
-			}
-
-			return textResult(fmt.Sprintf("%v * %v = %v", a.A, a.B, a.A*a.B)), nil
-		},
-		claude.WithToolDescription("Multiply two numbers"),
-		claude.WithToolInputSchema(binaryArgsSchema),
-	)
+	multiply, err := claude.NewToolFor("multiply", "Multiply two numbers",
+		func(_ context.Context, a numberArgs) (*claude.ToolResult, error) {
+			return claude.TextResult(fmt.Sprintf("%v * %v = %v", a.A, a.B, a.A*a.B)), nil
+		})
 	if err != nil {
 		return nil, err
 	}
 
-	divide, err := claude.NewTool(
-		"divide",
-		func(_ context.Context, raw json.RawMessage) (*claude.ToolResult, error) {
-			var a numberArgs
-			if err := json.Unmarshal(raw, &a); err != nil {
-				return nil, err
-			}
-
+	divide, err := claude.NewToolFor("divide", "Divide one number by another",
+		func(_ context.Context, a numberArgs) (*claude.ToolResult, error) {
 			if a.B == 0 {
-				return errorResult("Error: Division by zero is not allowed"), nil
+				return claude.ErrorResult("Error: Division by zero is not allowed"), nil
 			}
 
-			return textResult(fmt.Sprintf("%v / %v = %v", a.A, a.B, a.A/a.B)), nil
-		},
-		claude.WithToolDescription("Divide one number by another"),
-		claude.WithToolInputSchema(binaryArgsSchema),
-	)
+			return claude.TextResult(fmt.Sprintf("%v / %v = %v", a.A, a.B, a.A/a.B)), nil
+		})
 	if err != nil {
 		return nil, err
 	}
 
-	sqrt, err := claude.NewTool(
-		"sqrt",
-		func(_ context.Context, raw json.RawMessage) (*claude.ToolResult, error) {
-			var a struct {
-				N float64 `json:"n"`
-			}
-			if err := json.Unmarshal(raw, &a); err != nil {
-				return nil, err
-			}
+	type sqrtArgs struct {
+		N float64 `json:"n"`
+	}
 
+	sqrt, err := claude.NewToolFor("sqrt", "Calculate square root",
+		func(_ context.Context, a sqrtArgs) (*claude.ToolResult, error) {
 			if a.N < 0 {
-				return errorResult(fmt.Sprintf("Error: Cannot take sqrt of negative number %v", a.N)), nil
+				return claude.ErrorResult(fmt.Sprintf("Error: Cannot take sqrt of negative number %v", a.N)), nil
 			}
 
-			return textResult(fmt.Sprintf("sqrt(%v) = %v", a.N, math.Sqrt(a.N))), nil
-		},
-		claude.WithToolDescription("Calculate square root"),
-		claude.WithToolInputSchema(json.RawMessage(`{
-  "type": "object",
-  "properties": {"n": {"type": "number"}},
-  "required": ["n"]
-}`)),
-	)
+			return claude.TextResult(fmt.Sprintf("sqrt(%v) = %v", a.N, math.Sqrt(a.N))), nil
+		})
 	if err != nil {
 		return nil, err
 	}
 
-	power, err := claude.NewTool(
-		"power",
-		func(_ context.Context, raw json.RawMessage) (*claude.ToolResult, error) {
-			var a struct {
-				Base     float64 `json:"base"`
-				Exponent float64 `json:"exponent"`
-			}
-			if err := json.Unmarshal(raw, &a); err != nil {
-				return nil, err
-			}
+	type powerArgs struct {
+		Base     float64 `json:"base"`
+		Exponent float64 `json:"exponent"`
+	}
 
-			return textResult(fmt.Sprintf("%v^%v = %v", a.Base, a.Exponent, math.Pow(a.Base, a.Exponent))), nil
-		},
-		claude.WithToolDescription("Raise a number to a power"),
-		claude.WithToolInputSchema(json.RawMessage(`{
-  "type": "object",
-  "properties": {"base": {"type": "number"}, "exponent": {"type": "number"}},
-  "required": ["base", "exponent"]
-}`)),
-	)
+	power, err := claude.NewToolFor("power", "Raise a number to a power",
+		func(_ context.Context, a powerArgs) (*claude.ToolResult, error) {
+			return claude.TextResult(fmt.Sprintf("%v^%v = %v", a.Base, a.Exponent, math.Pow(a.Base, a.Exponent))), nil
+		})
 	if err != nil {
 		return nil, err
 	}

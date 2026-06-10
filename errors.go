@@ -1,18 +1,19 @@
 package claude
 
 import (
-	"github.com/chai-rs/go-claude/internal/config"
-	"github.com/chai-rs/go-claude/internal/control"
-	"github.com/chai-rs/go-claude/internal/conversation"
-	"github.com/chai-rs/go-claude/internal/errs"
-	"github.com/chai-rs/go-claude/internal/session"
-	"github.com/chai-rs/go-claude/internal/transport"
+	"fmt"
+
+	"github.com/chai-rs/go-claude/config"
+	"github.com/chai-rs/go-claude/conversation"
+	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/chai-rs/go-claude/session"
+	"github.com/chai-rs/go-claude/transport"
 )
 
 // ErrClaudeSDK is the umbrella sentinel every SDK error reports through
 // errors.Is, mirroring the Python base class ClaudeSDKError. Match any SDK error
 // with errors.Is(err, claude.ErrClaudeSDK).
-var ErrClaudeSDK = errs.ErrClaudeSDK
+var ErrClaudeSDK = sdkerr.ErrClaudeSDK
 
 // Transport is the low-level I/O boundary to the claude process: Connect
 // starts it, Write sends one framed NDJSON line, ReadMessages streams decoded
@@ -45,10 +46,20 @@ type CLIJSONDecodeError = transport.CLIJSONDecodeError
 // Unknown message types are skipped, not reported as errors.
 type MessageParseError = conversation.MessageParseError
 
+// TurnError is reported when a turn completes but the CLI marks it failed
+// (ResultMessage.IsError) — e.g. budget exceeded or max turns. The full
+// ResultMessage is retained on the error for inspection.
+type TurnError = conversation.TurnError
+
+// VersionMismatchError is reported by Connect when WithStrictVersionCheck is
+// enabled and the installed claude CLI is older than the minimum supported
+// version.
+type VersionMismatchError = sdkerr.VersionMismatchError
+
 // ControlProtocolError is reported when a control request fails: an error
 // control_response from the CLI, a timeout, a cancelled context, an unknown
 // inbound subtype, or a missing callback.
-type ControlProtocolError = control.ProtocolError
+type ControlProtocolError = sdkerr.ProtocolError
 
 // ConfigError reports an invalid Options combination detected before subprocess
 // spawn (mirrors the Python SDK's ValueError from option validation).
@@ -57,6 +68,11 @@ type ConfigError = config.Error
 // ValidationError is reported for invalid session-store option combinations
 // detected before subprocess spawn.
 type ValidationError = session.ValidationError
+
+// ErrNoStructuredOutput is returned by QueryStructured when the turn
+// succeeded but the result carried no structured_output (e.g. the model did
+// not produce schema-conforming output). It reports through ErrClaudeSDK.
+var ErrNoStructuredOutput = fmt.Errorf("%w: result carried no structured_output", ErrClaudeSDK)
 
 // SessionError is the general session-layer error: invalid arguments, a missing
 // source session, or a store/adapter call that failed during a session

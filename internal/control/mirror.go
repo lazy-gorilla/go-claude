@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/chai-rs/go-claude/internal/conversation"
-	"github.com/chai-rs/go-claude/internal/session"
+	"github.com/chai-rs/go-claude/conversation"
+	"github.com/chai-rs/go-claude/session"
 )
 
 // ReportMirrorError surfaces a SessionStore.Append failure as a system message

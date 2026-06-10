@@ -2,7 +2,7 @@
 
 A Go port of Anthropic's Python [`claude-agent-sdk`](https://github.com/anthropics/claude-agent-sdk-python). It drives the locally installed `claude` CLI over its bidirectional control protocol and exposes a one-shot `Query` plus a stateful, interactive `Client` with a pull-based message stream.
 
-> **Status:** functionally complete, pre-release (`v0.1.0`). API may still change before a tagged release.
+> **Status:** pre-release (`v0.2.0`). API may still change before v1.
 
 ## How it works
 
@@ -101,12 +101,12 @@ The context passed to `Connect` governs connection establishment only — cancel
 
 ## Errors
 
-Every SDK error matches `errors.Is(err, claude.ErrClaudeSDK)` and has a concrete type for `errors.As`: `CLINotFoundError`, `CLIConnectionError`, `ProcessError` (CLI exited non-zero; carries `ExitCode` and captured stderr), `CLIJSONDecodeError`, `MessageParseError`, `ControlProtocolError`, `ConfigError`, `ValidationError`, `SessionError`.
+Every SDK error matches `errors.Is(err, claude.ErrClaudeSDK)` and has a concrete type for `errors.As`: `CLINotFoundError`, `CLIConnectionError`, `ProcessError` (CLI exited non-zero; carries `ExitCode` and captured stderr), `CLIJSONDecodeError`, `MessageParseError`, `ControlProtocolError`, `ConfigError`, `ValidationError`, `SessionError`, `TurnError`, `VersionMismatchError`.
 
 Two distinct failure surfaces to handle:
 
 - **Stream errors** — if the session dies mid-turn, `Recv`/`Seq` yield the fatal error (e.g. `*ProcessError`) after the buffered messages; a clean end is plain `io.EOF` (`Seq` just stops).
-- **Turn errors** — a completed-but-failed turn is NOT a Go error: the terminal `ResultMessage` arrives with `IsError: true` and the subtype/errors fields set (e.g. budget exceeded, max turns). Check `res.IsError` if you need to distinguish success from failure.
+- **Turn errors** — a turn can complete and still fail (budget exceeded, max turns). The blessed pattern is `res, err := stream.Final()`: on failure `err` is a `*TurnError` and `res` is still the full `ResultMessage` (cost/usage readable). On the raw `Recv` path, check `res.Err()`.
 
 ## Resuming a session
 
@@ -144,12 +144,17 @@ Covered areas: model, system prompt, max turns, working/added directories, env, 
 | Budget | Hard USD cap per run | `WithMaxBudgetUSD` | `max_budget_usd` |
 | Tool gating | Allow/deny each tool call live | `WithCanUseTool` (Client only) | `tool_permission_callback` |
 | Hooks | PreToolUse/PostToolUse/Stop/… matchers; block or rewrite | `WithHooks` | `hooks` |
-| In-proc MCP | Expose Go funcs as Claude tools | `NewTool` + `CreateSdkMcpServer` (tools are named `mcp__<server>__<tool>` — use that full name in `WithAllowedTools` / permission rules) | `mcp_calculator` |
+| In-proc MCP | Expose Go funcs as Claude tools | `NewToolFor[T]` (schema derived from your struct) or raw `NewTool` + `CreateSdkMcpServer` (tools are named `mcp__<server>__<tool>` — use that full name in `WithAllowedTools` / permission rules) | `mcp_calculator` |
 | Turn control | Interrupt, stop task, swap model/mode, rewind files | `Interrupt`, `StopTask`, `SetModel`, `SetPermissionMode`, `RewindFiles` | — |
 | Continuity | Resume / continue / fork | `WithResume` / `WithContinueConversation` / `WithForkSession` | — |
 | History | Browse recorded sessions | `ListSessions` / `GetSessionInfo` / `GetSessionMessages` | `list_sessions` |
 | Persistence | Custom session storage + transcript mirroring | `WithSessionStore` | — |
-| Diagnostics | CLI stderr stream | `WithStderr` callback | `stderr_callback` |
+| Structured output | Typed answers, schema derived from a Go struct | `QueryStructured[T]` | — |
+| Typed tool calls | Decode built-in tool inputs without hand-written structs | `toolinput` package + `ToolUseBlock.DecodeInput` | — |
+| Lifecycle | Connect/Close guaranteed by scope | `WithClient(ctx, fn, opts...)` | — |
+| Cancellation | Abandon a wait without killing the turn | `RecvContext` / `SeqContext` / `FinalContext` | — |
+| Turn outcome | Failed turns as typed errors; drain-to-result | `stream.Final()`, `res.Err()`, `*TurnError` | — |
+| Diagnostics | CLI stderr stream; tool-call pairing stats | `WithStderr` callback, `stream.Stats()` | `stderr_callback` |
 
 ## Examples
 
@@ -181,7 +186,7 @@ go run ./examples/quick_start
 - **`Query` cannot gate tools** — `CanUseTool` requires streaming mode; use `Client` + `Send`.
 - **No active-session discovery** — there is no system-wide "who is running now"; track the `Client` handles your app spawns.
 - **History listing is a per-directory disk snapshot** — you must know the project directory; only the main chain is returned (sidechains/metadata dropped).
-- **Some live-state returns are untyped** — `GetServerInfo` / `GetContextUsage` hand back `json.RawMessage` to parse.
+- **A few live-state returns are untyped** — `GetServerInfo` / `GetContextUsage` hand back `json.RawMessage` to parse (turn usage/cost ARE typed via `ResultMessage.Usage`/`ModelUsage`).
 
 See [`docs/capabilities-report.md`](docs/capabilities-report.md) for the full capabilities-and-limitations matrix with source citations.
 
@@ -213,4 +218,4 @@ make lint    # run golangci-lint
 
 ## License
 
-See repository for license details.
+MIT — see [LICENSE](LICENSE).

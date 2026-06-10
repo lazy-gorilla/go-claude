@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/chai-rs/go-claude/internal/config"
-	"github.com/chai-rs/go-claude/internal/conversation"
-	"github.com/chai-rs/go-claude/internal/mcp"
-	"github.com/chai-rs/go-claude/internal/session"
-	"github.com/chai-rs/go-claude/internal/transport"
+	"github.com/chai-rs/go-claude/config"
+	"github.com/chai-rs/go-claude/conversation"
+	"github.com/chai-rs/go-claude/internal/sessionrt"
+	"github.com/chai-rs/go-claude/mcpserver"
+	"github.com/chai-rs/go-claude/transport"
 )
 
 // defaultControlTimeout bounds a control request that is not the initialize
@@ -54,7 +54,7 @@ type Engine struct {
 	cfg *config.Options
 
 	registeredHooks map[string]config.RegisteredHook
-	sdkServers      map[string]*mcp.SDKServerConfig
+	sdkServers      map[string]*mcpserver.SDKServerConfig
 
 	out      chan conversation.Message
 	startOne sync.Once
@@ -83,7 +83,7 @@ type Engine struct {
 	fatalMu  sync.Mutex
 	fatalErr error
 
-	mirror *session.TranscriptMirrorBatcher
+	mirror *sessionrt.TranscriptMirrorBatcher
 
 	initMu     sync.Mutex
 	initResult json.RawMessage
@@ -101,10 +101,10 @@ func NewEngine(tr transport.Transport, cfg *config.Options) *Engine {
 		hooks[rh.CallbackID] = rh
 	}
 
-	servers := map[string]*mcp.SDKServerConfig{}
+	servers := map[string]*mcpserver.SDKServerConfig{}
 
 	for name, sc := range cfg.MCPServers {
-		if sdk, ok := sc.(*mcp.SDKServerConfig); ok {
+		if sdk, ok := sc.(*mcpserver.SDKServerConfig); ok {
 			servers[name] = sdk
 		}
 	}
@@ -126,7 +126,7 @@ func NewEngine(tr transport.Transport, cfg *config.Options) *Engine {
 // SetMirror attaches a transcript-mirror batcher. When set, the read loop peels
 // transcript_mirror frames off stdout (they never reach ReadMessages), enqueues
 // them, and flushes before forwarding each result message.
-func (e *Engine) SetMirror(b *session.TranscriptMirrorBatcher) {
+func (e *Engine) SetMirror(b *sessionrt.TranscriptMirrorBatcher) {
 	e.mirror = b
 }
 

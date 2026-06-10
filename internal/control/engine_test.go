@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chai-rs/go-claude/internal/config"
-	"github.com/chai-rs/go-claude/internal/conversation"
-	"github.com/chai-rs/go-claude/internal/errs"
-	"github.com/chai-rs/go-claude/internal/hook"
-	"github.com/chai-rs/go-claude/internal/mcp"
-	"github.com/chai-rs/go-claude/internal/permission"
-	"github.com/chai-rs/go-claude/internal/transport"
+	"github.com/chai-rs/go-claude/config"
+	"github.com/chai-rs/go-claude/conversation"
+	"github.com/chai-rs/go-claude/hook"
+	"github.com/chai-rs/go-claude/mcpserver"
+	"github.com/chai-rs/go-claude/permission"
+	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/chai-rs/go-claude/transport"
 )
 
 // scriptedTransport is an in-memory transport.Transport for tests. The test
@@ -401,7 +401,7 @@ func TestErrorResponseReturnsControlProtocolError(t *testing.T) {
 		t.Fatal("expected error")
 	}
 
-	if !errors.Is(err, errs.ErrClaudeSDK) {
+	if !errors.Is(err, sdkerr.ErrClaudeSDK) {
 		t.Fatalf("error not ErrClaudeSDK: %v", err)
 	}
 
@@ -527,9 +527,9 @@ func TestInboundHookCallbackRouted(t *testing.T) {
 func TestInboundMcpMessageRouted(t *testing.T) {
 	t.Parallel()
 
-	server := mcp.CreateSdkMcpServer("calc", "1.0.0", nil)
+	server := mcpserver.CreateSdkMcpServer("calc", "1.0.0", nil)
 	cfg := &config.Options{
-		MCPServers: map[string]mcp.ServerConfig{"calc": server},
+		MCPServers: map[string]mcpserver.ServerConfig{"calc": server},
 	}
 
 	e, tr := newEngineForTest(t, cfg)

@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/chai-rs/go-claude/internal/conversation"
-	"github.com/chai-rs/go-claude/internal/hook"
-	"github.com/chai-rs/go-claude/internal/mcp"
-	"github.com/chai-rs/go-claude/internal/permission"
-	"github.com/chai-rs/go-claude/internal/session"
+	"github.com/chai-rs/go-claude/conversation"
+	"github.com/chai-rs/go-claude/hook"
+	"github.com/chai-rs/go-claude/mcpserver"
+	"github.com/chai-rs/go-claude/permission"
+	"github.com/chai-rs/go-claude/session"
 )
 
 // --- Messages (the sealed Message union) ------------------------------------
@@ -29,6 +29,13 @@ type SystemMessage = conversation.SystemMessage
 
 // ResultMessage is the terminal frame of a turn.
 type ResultMessage = conversation.ResultMessage
+
+// Usage is the aggregate token accounting for a turn (snake_case wire form).
+type Usage = conversation.Usage
+
+// ModelUsage is one per-model accounting entry (camelCase wire form — the CLI
+// emits a different shape than the top-level usage object).
+type ModelUsage = conversation.ModelUsage
 
 // StreamEvent is a partial-message update delivered when partial messages are
 // enabled.
@@ -209,57 +216,57 @@ type PostToolUseHookSpecificOutput = hook.PostToolUseHookSpecificOutput
 // --- MCP --------------------------------------------------------------------
 
 // McpServerConfig is the sealed union of MCP server configurations.
-type McpServerConfig = mcp.ServerConfig
+type McpServerConfig = mcpserver.ServerConfig
 
 // McpStdioServerConfig launches an MCP server as a subprocess over stdio.
-type McpStdioServerConfig = mcp.StdioServerConfig
+type McpStdioServerConfig = mcpserver.StdioServerConfig
 
 // McpSSEServerConfig connects to a remote MCP server via Server-Sent Events.
-type McpSSEServerConfig = mcp.SSEServerConfig
+type McpSSEServerConfig = mcpserver.SSEServerConfig
 
 // McpHttpServerConfig connects to a remote MCP server via HTTP (streamable).
-type McpHttpServerConfig = mcp.HTTPServerConfig
+type McpHttpServerConfig = mcpserver.HTTPServerConfig
 
 // McpSdkServerConfig registers an in-process SDK MCP server.
-type McpSdkServerConfig = mcp.SDKServerConfig
+type McpSdkServerConfig = mcpserver.SDKServerConfig
 
 // SdkMcpTool is the definition of a single in-process MCP tool.
-type SdkMcpTool = mcp.SdkMcpTool
+type SdkMcpTool = mcpserver.SdkMcpTool
 
 // ToolOption is a functional option for NewTool.
-type ToolOption = mcp.ToolOption
+type ToolOption = mcpserver.ToolOption
 
 // ToolResult is the value returned by a tool handler.
-type ToolResult = mcp.ToolResult
+type ToolResult = mcpserver.ToolResult
 
 // McpServerStatus is the per-server entry inside a McpStatusResponse.
-type McpServerStatus = mcp.ServerStatus
+type McpServerStatus = mcpserver.ServerStatus
 
 // McpStatusResponse is the top-level response from the mcp_status control
 // request.
-type McpStatusResponse = mcp.StatusResponse
+type McpStatusResponse = mcpserver.StatusResponse
 
 // McpServerInfo carries the server name and version from the MCP initialize
 // handshake.
-type McpServerInfo = mcp.ServerInfo
+type McpServerInfo = mcpserver.ServerInfo
 
 // McpToolInfo describes a single tool reported by an MCP server in a status
 // response.
-type McpToolInfo = mcp.ToolInfo
+type McpToolInfo = mcpserver.ToolInfo
 
 // McpToolAnnotations holds optional semantic annotations for an MCP tool.
-type McpToolAnnotations = mcp.ToolAnnotations
+type McpToolAnnotations = mcpserver.ToolAnnotations
 
 // McpServerConnectionStatus is the current connection state of an MCP server.
-type McpServerConnectionStatus = mcp.ServerConnectionStatus
+type McpServerConnectionStatus = mcpserver.ServerConnectionStatus
 
 // MCP server connection status literals.
 const (
-	StatusConnected = mcp.StatusConnected
-	StatusFailed    = mcp.StatusFailed
-	StatusNeedsAuth = mcp.StatusNeedsAuth
-	StatusPending   = mcp.StatusPending
-	StatusDisabled  = mcp.StatusDisabled
+	StatusConnected = mcpserver.StatusConnected
+	StatusFailed    = mcpserver.StatusFailed
+	StatusNeedsAuth = mcpserver.StatusNeedsAuth
+	StatusPending   = mcpserver.StatusPending
+	StatusDisabled  = mcpserver.StatusDisabled
 )
 
 // NewTool constructs a SdkMcpTool from a name and handler, applying any options.
@@ -268,23 +275,48 @@ func NewTool(
 	handler func(ctx context.Context, args json.RawMessage) (*ToolResult, error),
 	opts ...ToolOption,
 ) (*SdkMcpTool, error) {
-	return mcp.NewTool(name, handler, opts...)
+	return mcpserver.NewTool(name, handler, opts...)
+}
+
+// NewToolFor constructs a SdkMcpTool whose JSON Schema is derived from T by
+// reflection and whose handler receives typed, already-unmarshaled args —
+// no hand-written schema strings, no manual json.Unmarshal:
+//
+//	type AddArgs struct {
+//	    A float64 `json:"a" jsonschema:"description=first addend"`
+//	    B float64 `json:"b"`
+//	}
+//
+//	add, err := claude.NewToolFor("add", "Add two numbers",
+//	    func(ctx context.Context, args AddArgs) (*claude.ToolResult, error) {
+//	        return claude.TextResult(fmt.Sprintf("%g", args.A+args.B)), nil
+//	    })
+//
+// Malformed model arguments are answered with an isError tool result naming
+// the problem so the model can self-correct. NewTool remains the raw escape
+// hatch for hand-written schemas.
+func NewToolFor[T any](
+	name, description string,
+	handler func(ctx context.Context, args T) (*ToolResult, error),
+	opts ...ToolOption,
+) (*SdkMcpTool, error) {
+	return mcpserver.ToolFor(name, description, handler, opts...)
 }
 
 // WithToolDescription sets the tool description.
 func WithToolDescription(d string) ToolOption {
-	return mcp.WithDescription(d)
+	return mcpserver.WithDescription(d)
 }
 
 // WithToolInputSchema sets the tool's JSON Schema (must be valid JSON).
 func WithToolInputSchema(schema json.RawMessage) ToolOption {
-	return mcp.WithInputSchema(schema)
+	return mcpserver.WithInputSchema(schema)
 }
 
 // CreateSdkMcpServer builds an in-process SDK MCP server from a name, version,
 // and tool set, mirroring the Python create_sdk_mcp_server.
 func CreateSdkMcpServer(name, version string, tools []*SdkMcpTool) *McpSdkServerConfig {
-	return mcp.CreateSdkMcpServer(name, version, tools)
+	return mcpserver.CreateSdkMcpServer(name, version, tools)
 }
 
 // --- Sessions ---------------------------------------------------------------

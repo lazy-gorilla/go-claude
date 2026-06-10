@@ -2,9 +2,12 @@ package claude
 
 import (
 	"context"
-	"fmt"
+	"encoding/json"
 	"io"
 	"strings"
+
+	"github.com/chai-rs/go-claude/conversation"
+	"github.com/chai-rs/go-claude/internal/schema"
 )
 
 // Query runs a one-shot, unidirectional interaction with the claude CLI,
@@ -102,8 +105,8 @@ func QueryText(ctx context.Context, prompt string, opts ...Option) (string, erro
 
 			assistant.WriteString(m.Text())
 		case *ResultMessage:
-			if m.IsError {
-				return "", fmt.Errorf("claude: turn failed: %s", resultFailureText(m))
+			if err := m.Err(); err != nil {
+				return "", err
 			}
 
 			if m.Result != nil {
@@ -113,16 +116,60 @@ func QueryText(ctx context.Context, prompt string, opts ...Option) (string, erro
 	}
 }
 
-// resultFailureText renders the most specific failure description a failed
-// ResultMessage carries.
-func resultFailureText(m *ResultMessage) string {
-	if len(m.Errors) > 0 && string(m.Errors) != "null" {
-		return string(m.Errors)
+// QueryStructured runs a one-shot Query whose JSON output schema is derived
+// from T by reflection, drains the stream, and decodes the result's
+// structured_output into T. The ResultMessage is returned alongside the value
+// so cost, usage, and session fields stay accessible. A caller-supplied
+// WithOutputFormat is rejected with a *ConfigError (the schema comes from T);
+// a failed turn returns a *TurnError; a successful turn with no
+// structured_output returns ErrNoStructuredOutput.
+//
+//	type Verdict struct {
+//	    Risk    string   `json:"risk" jsonschema:"enum=low|medium|high"`
+//	    Reasons []string `json:"reasons"`
+//	}
+//
+//	verdict, res, err := claude.QueryStructured[Verdict](ctx, "Assess this diff: ...")
+func QueryStructured[T any](ctx context.Context, prompt string, opts ...Option) (T, *ResultMessage, error) {
+	var zero T
+
+	derived, err := schema.ForType[T]()
+	if err != nil {
+		return zero, nil, &ConfigError{Msg: "QueryStructured: " + err.Error()}
 	}
 
-	if m.Subtype != "" {
-		return m.Subtype
+	probe, err := NewOptions(opts...)
+	if err != nil {
+		return zero, nil, err
 	}
 
-	return "unknown error"
+	if probe.OutputFormat != nil {
+		return zero, nil, &ConfigError{Msg: "QueryStructured derives the output schema from T; " +
+			"do not pass WithOutputFormat"}
+	}
+
+	stream, err := Query(ctx, prompt, append(opts, WithOutputFormat(JSONSchemaOutput(derived)))...)
+	if err != nil {
+		return zero, nil, err
+	}
+	defer stream.Close()
+
+	res, err := stream.FinalContext(ctx)
+	if err != nil {
+		return zero, res, err
+	}
+
+	if len(res.StructuredOutput) == 0 || string(res.StructuredOutput) == "null" {
+		return zero, res, ErrNoStructuredOutput
+	}
+
+	var out T
+	if err := json.Unmarshal(res.StructuredOutput, &out); err != nil {
+		return zero, res, &conversation.MessageParseError{
+			Msg:  "structured_output does not match the requested type: " + err.Error(),
+			Data: res.StructuredOutput,
+		}
+	}
+
+	return out, res, nil
 }

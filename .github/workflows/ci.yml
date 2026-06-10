@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        # go.mod declares go 1.25.0 — older toolchains fail the version check,
+        # so the matrix is go.mod-pinned plus latest stable only.
+        go: [gomod, stable]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go == 'stable' && 'stable' || '' }}
+          go-version-file: ${{ matrix.go == 'gomod' && 'go.mod' || '' }}
+          cache: true
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go test -race -coverprofile=cover.out ./...
+      - uses: codecov/codecov-action@v5
+        if: matrix.go == 'gomod'
+        with:
+          files: cover.out
+          fail_ci_if_error: false
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # v8 installs the golangci-lint v2 line; our .golangci.yml is version "2",
+      # and the v1 binaries (action v6) are built with too old a Go for our
+      # go.mod target.
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - run: govulncheck ./...

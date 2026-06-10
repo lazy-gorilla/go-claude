@@ -1,36 +1,14 @@
 package control
 
 import (
-	"github.com/chai-rs/go-claude/internal/errs"
-	"github.com/chai-rs/go-claude/internal/transport"
+	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/chai-rs/go-claude/transport"
 )
 
-// ProtocolError is reported when a control request fails: an error
-// control_response from the CLI, a timeout, a cancelled context, an unknown
-// inbound subtype, or a missing callback. It reports through errs.ErrClaudeSDK.
-type ProtocolError struct {
-	// Msg is the human-readable diagnostic.
-	Msg string
-	// Err is an optional wrapped cause (write failure, marshal error, ctx err).
-	Err error
-}
-
-func (e *ProtocolError) Error() string {
-	if e.Err != nil {
-		return e.Msg + ": " + e.Err.Error()
-	}
-
-	return e.Msg
-}
-
-func (e *ProtocolError) Unwrap() error {
-	return e.Err
-}
-
-// Is reports whether target is the shared SDK error sentinel (errs.ErrClaudeSDK).
-func (e *ProtocolError) Is(target error) bool {
-	return target == errs.ErrClaudeSDK
-}
+// ProtocolError is the control-protocol failure type. It lives in sdkerr so
+// the public errors surface never references an internal package; this alias
+// keeps the engine's many construction sites unchanged.
+type ProtocolError = sdkerr.ProtocolError
 
 // ReplaceTerminalError rewrites the transport's trailing exit-code ProcessError
 // with the structured error the CLI already reported via a result message. When

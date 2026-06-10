@@ -10,7 +10,7 @@ import (
 
 	claude "github.com/chai-rs/go-claude"
 	"github.com/chai-rs/go-claude/claudetest"
-	"github.com/chai-rs/go-claude/internal/transport"
+	"github.com/chai-rs/go-claude/transport"
 )
 
 // The shared connectedClient helper and the ProcessError / Send-framing /

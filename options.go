@@ -3,7 +3,7 @@ package claude
 import (
 	"encoding/json"
 
-	"github.com/chai-rs/go-claude/internal/config"
+	"github.com/chai-rs/go-claude/config"
 )
 
 // Options is the ClaudeAgentOptions aggregate: every query option for a Claude
@@ -272,6 +272,10 @@ func WithEnableFileCheckpointing(v bool) Option { return config.WithEnableFileCh
 
 // WithCLIPath overrides the CLI executable path.
 func WithCLIPath(path string) Option { return config.WithCLIPath(path) }
+
+// WithStrictVersionCheck makes a below-minimum CLI version a connect error
+// (*VersionMismatchError) instead of a non-fatal warning.
+func WithStrictVersionCheck(v bool) Option { return config.WithStrictVersionCheck(v) }
 
 // WithTransport overrides the default subprocess transport with a custom
 // Transport implementation. The supplied transport is used as-is: Connect

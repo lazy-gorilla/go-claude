@@ -5,21 +5,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"strings"
 
 	claude "github.com/chai-rs/go-claude"
+	"github.com/chai-rs/go-claude/hook"
 )
-
-// toolUseInput is the decoded shape of a PreToolUse hook payload.
-type toolUseInput struct {
-	ToolName  string `json:"tool_name"`
-	ToolInput struct {
-		Command  string `json:"command"`
-		FilePath string `json:"file_path"`
-	} `json:"tool_input"`
-}
 
 // checkBashCommand denies bash commands containing a forbidden pattern.
 func checkBashCommand(
@@ -28,23 +21,31 @@ func checkBashCommand(
 	_ *string,
 	_ claude.HookContext,
 ) (claude.HookJSONOutput, error) {
-	var data toolUseInput
-	if err := input.Decode(&data); err != nil {
+	payload, err := input.Typed()
+	if err != nil {
 		return nil, err
 	}
 
-	if data.ToolName != "Bash" {
+	pre, ok := payload.(*hook.PreToolUseHookInput)
+	if !ok || pre.ToolName != "Bash" {
 		return &claude.SyncHookJSONOutput{}, nil
 	}
 
+	var bash struct {
+		Command string `json:"command"`
+	}
+	if err := json.Unmarshal(pre.ToolInput, &bash); err != nil {
+		return nil, err
+	}
+
 	for _, pattern := range []string{"foo.sh"} {
-		if strings.Contains(data.ToolInput.Command, pattern) {
-			fmt.Printf("Blocked command: %s\n", data.ToolInput.Command)
+		if strings.Contains(bash.Command, pattern) {
+			fmt.Printf("Blocked command: %s\n", bash.Command)
 
 			return &claude.SyncHookJSONOutput{
 				HookSpecificOutput: &claude.PreToolUseHookSpecificOutput{
 					HookEventName:            claude.HookPreToolUse,
-					PermissionDecision:       "deny",
+					PermissionDecision:       hook.PermissionDeny,
 					PermissionDecisionReason: fmt.Sprintf("Command contains invalid pattern: %s", pattern),
 				},
 			}, nil
@@ -62,21 +63,33 @@ func strictApprovalHook(
 	_ *string,
 	_ claude.HookContext,
 ) (claude.HookJSONOutput, error) {
-	var data toolUseInput
-	if err := input.Decode(&data); err != nil {
+	payload, err := input.Typed()
+	if err != nil {
 		return nil, err
 	}
 
-	if data.ToolName == "Write" &&
-		strings.Contains(strings.ToLower(data.ToolInput.FilePath), "important") {
-		fmt.Printf("Blocked Write to: %s\n", data.ToolInput.FilePath)
+	pre, ok := payload.(*hook.PreToolUseHookInput)
+	if !ok {
+		return &claude.SyncHookJSONOutput{}, nil
+	}
+
+	var write struct {
+		FilePath string `json:"file_path"`
+	}
+	if err := json.Unmarshal(pre.ToolInput, &write); err != nil {
+		return nil, err
+	}
+
+	if pre.ToolName == "Write" &&
+		strings.Contains(strings.ToLower(write.FilePath), "important") {
+		fmt.Printf("Blocked Write to: %s\n", write.FilePath)
 
 		return &claude.SyncHookJSONOutput{
 			Reason:        "Writes to files containing 'important' are not allowed for safety",
 			SystemMessage: "Write operation blocked by security policy",
 			HookSpecificOutput: &claude.PreToolUseHookSpecificOutput{
 				HookEventName:            claude.HookPreToolUse,
-				PermissionDecision:       "deny",
+				PermissionDecision:       hook.PermissionDeny,
 				PermissionDecisionReason: "Security policy blocks writes to important files",
 			},
 		}, nil
@@ -86,7 +99,7 @@ func strictApprovalHook(
 		Reason: "Tool use approved after security review",
 		HookSpecificOutput: &claude.PreToolUseHookSpecificOutput{
 			HookEventName:            claude.HookPreToolUse,
-			PermissionDecision:       "allow",
+			PermissionDecision:       hook.PermissionAllow,
 			PermissionDecisionReason: "Tool passed security checks",
 		},
 	}, nil
@@ -128,13 +141,11 @@ func runTurn(ctx context.Context, client *claude.Client, prompt string) error {
 func examplePreToolUse(ctx context.Context) error {
 	fmt.Println("=== PreToolUse Example ===")
 
-	bash := "Bash"
-
 	client, err := claude.NewClient(
 		claude.WithAllowedTools("Bash"),
 		claude.WithHooks(map[claude.HookEvent][]claude.HookMatcher{
 			claude.HookPreToolUse: {
-				{Matcher: &bash, Hooks: []claude.HookCallback{checkBashCommand}},
+				{Matcher: hook.MatchTool("Bash"), Hooks: []claude.HookCallback{checkBashCommand}},
 			},
 		}),
 	)
@@ -162,14 +173,12 @@ func examplePreToolUse(ctx context.Context) error {
 func exampleDecisionFields(ctx context.Context) error {
 	fmt.Println("=== Permission Decision Example ===")
 
-	write := "Write"
-
 	client, err := claude.NewClient(
 		claude.WithAllowedTools("Write", "Bash"),
 		claude.WithModel("claude-sonnet-4-5-20250929"),
 		claude.WithHooks(map[claude.HookEvent][]claude.HookMatcher{
 			claude.HookPreToolUse: {
-				{Matcher: &write, Hooks: []claude.HookCallback{strictApprovalHook}},
+				{Matcher: hook.MatchTool("Write"), Hooks: []claude.HookCallback{strictApprovalHook}},
 			},
 		}),
 	)
