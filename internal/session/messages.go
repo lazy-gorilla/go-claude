@@ -302,8 +302,14 @@ func entriesToSubagentMessages(entries []transcriptEntry, limit *int, offset int
 }
 
 // pageMessages applies Python's offset/limit semantics: when limit>0, slice
-// [offset:offset+limit]; else when offset>0, slice [offset:].
+// [offset:offset+limit]; else when offset>0, slice [offset:]. A negative
+// offset (reachable via the exported API) is clamped to 0 — slicing with it
+// would panic.
 func pageMessages(messages []Message, limit *int, offset int) []Message {
+	if offset < 0 {
+		offset = 0
+	}
+
 	if limit != nil && *limit > 0 {
 		if offset >= len(messages) {
 			return []Message{}

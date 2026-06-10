@@ -14,6 +14,13 @@ import (
 // with errors.Is(err, claude.ErrClaudeSDK).
 var ErrClaudeSDK = errs.ErrClaudeSDK
 
+// Transport is the low-level I/O boundary to the claude process: Connect
+// starts it, Write sends one framed NDJSON line, ReadMessages streams decoded
+// frames, EndInput closes the input side, Close reaps everything. Supply a
+// custom implementation via WithTransport to test against a fake CLI (see the
+// claudetest package) or to reach a remote process.
+type Transport = transport.Transport
+
 // CLINotFoundError is reported when the claude CLI cannot be located on PATH,
 // via CLAUDE_CLI_PATH, in the known install locations, or at an explicit
 // override. It mirrors the Python SDK's CLINotFoundError.

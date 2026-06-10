@@ -2,6 +2,8 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 	"sort"
 	"strconv"
 )
@@ -142,9 +144,17 @@ func (o *Options) appendScalars(cmd []string) []string {
 }
 
 // appendSettingsAndDirs renders --settings (merging sandbox) then a repeated
-// --add-dir per directory, matching the Python order.
+// --add-dir per directory, matching the Python order. When the sandbox merge
+// fails (unreadable or unparseable settings file) the raw Settings value is
+// passed through verbatim so the CLI surfaces the failure — the user's
+// settings must never be silently dropped.
 func (o *Options) appendSettingsAndDirs(cmd []string) []string {
-	if v := o.settingsValue(); v != "" {
+	v, err := o.settingsValue()
+	if err != nil {
+		v = o.Settings
+	}
+
+	if v != "" {
 		cmd = append(cmd, "--settings", v)
 	}
 
@@ -316,20 +326,21 @@ func (o *Options) applySkillsDefaults() (allowed []string, sources []SettingSour
 
 // settingsValue mirrors _build_settings_value: when only Settings is set it is
 // passed through verbatim; when Sandbox is set the sandbox is merged into the
-// settings JSON object under "sandbox" and the merged JSON is returned. A
-// Settings value that is itself a JSON object is parsed and merged; otherwise
-// (file path) only the sandbox object is emitted, matching the Python builder's
-// behavior when the referenced file is unreadable in-process.
-func (o *Options) settingsValue() string {
+// settings JSON object under "sandbox" (the sandbox key wins) and the merged
+// JSON is returned. A Settings value that is not itself a JSON object is
+// treated as a file path: the file's JSON object is loaded and merged. An
+// unreadable or unparseable file is an error so the user's settings are never
+// silently dropped.
+func (o *Options) settingsValue() (string, error) {
 	hasSettings := o.Settings != ""
 	hasSandbox := o.Sandbox != nil
 
 	if !hasSettings && !hasSandbox {
-		return ""
+		return "", nil
 	}
 
 	if hasSettings && !hasSandbox {
-		return o.Settings
+		return o.Settings, nil
 	}
 
 	obj := map[string]any{}
@@ -337,7 +348,16 @@ func (o *Options) settingsValue() string {
 	if hasSettings {
 		var parsed map[string]any
 		if json.Unmarshal([]byte(o.Settings), &parsed) == nil {
-			obj = parsed
+			if parsed != nil {
+				obj = parsed
+			}
+		} else {
+			loaded, err := loadSettingsFile(o.Settings)
+			if err != nil {
+				return "", err
+			}
+
+			obj = loaded
 		}
 	}
 
@@ -345,8 +365,28 @@ func (o *Options) settingsValue() string {
 
 	blob, err := json.Marshal(obj)
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("marshal merged settings: %w", err)
 	}
 
-	return string(blob)
+	return string(blob), nil
+}
+
+// loadSettingsFile reads the settings file referenced by Options.Settings for
+// sandbox merging. The file must contain a JSON object.
+func loadSettingsFile(path string) (map[string]any, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read settings file %q: %w", path, err)
+	}
+
+	var obj map[string]any
+	if err := json.Unmarshal(data, &obj); err != nil {
+		return nil, fmt.Errorf("parse settings file %q: %w", path, err)
+	}
+
+	if obj == nil {
+		return nil, fmt.Errorf("parse settings file %q: not a JSON object", path)
+	}
+
+	return obj, nil
 }

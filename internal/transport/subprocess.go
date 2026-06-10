@@ -35,14 +35,15 @@ type subprocessTransport struct {
 
 	maxBufferSize int
 
-	mu        sync.Mutex
-	cmd       *exec.Cmd
-	stdin     io.WriteCloser
-	stdout    io.ReadCloser
-	ready     bool
-	exitErr   error
-	cancel    context.CancelFunc
-	stderrBuf *syncBuffer
+	mu         sync.Mutex
+	cmd        *exec.Cmd
+	stdin      io.WriteCloser
+	stdout     io.ReadCloser
+	ready      bool
+	exitErr    error
+	cancel     context.CancelFunc
+	stderrBuf  *syncBuffer
+	stderrDone chan struct{}
 
 	// waitOnce serializes cmd.Wait() so the read-loop's reap() and Close() can
 	// never call Wait() concurrently on the same *exec.Cmd. A double Wait
@@ -116,12 +117,15 @@ func (t *subprocessTransport) resolveCLI() error {
 
 // startProcess builds argv/env and launches the child, wiring stdin/stdout and
 // the optional stderr reader. The child runs in its own process group (Setpgid)
-// so cleanup can signal the whole group. A cancelable child context lets ctx
-// cancellation reap the process.
+// so cleanup can signal the whole group. The child context deliberately drops
+// ctx's cancellation (keeping only its values): ctx governs connection
+// establishment, not session lifetime — cancelling the context passed to
+// Connect must not kill a session that is mid-conversation minutes later. The
+// process is reaped via Close (or the registered cleanup), which calls cancel.
 func (t *subprocessTransport) startProcess(ctx context.Context) error {
 	argv := append([]string{t.cliPath}, t.opts.ToFlags()...)
 
-	cctx, cancel := context.WithCancel(ctx)
+	cctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	cmd := exec.CommandContext(cctx, argv[0], argv[1:]...)
 	cmd.Env = buildEnv(t.opts, t.cwd)
 	cmd.Dir = t.cwd
@@ -180,6 +184,7 @@ func (t *subprocessTransport) attachStderr(cmd *exec.Cmd) {
 	}
 
 	t.stderrBuf = &syncBuffer{}
+	t.stderrDone = make(chan struct{})
 
 	go t.drainStderr(pipe)
 }
@@ -188,6 +193,8 @@ func (t *subprocessTransport) attachStderr(cmd *exec.Cmd) {
 // (isolated so a panicking callback cannot kill the loop) and slog.Debug for
 // diagnostics.
 func (t *subprocessTransport) drainStderr(pipe io.ReadCloser) {
+	defer close(t.stderrDone)
+
 	scanner := bufio.NewScanner(pipe)
 	scanner.Buffer(make([]byte, 0, 64*1024), t.maxBufferSize)
 
@@ -233,25 +240,40 @@ func (t *subprocessTransport) startError(err error) error {
 	return e
 }
 
-// Write sends one raw framed payload to stdin. It guards the not-ready and
-// process-exited cases under the lock to avoid a TOCTOU with Close/EndInput.
+// Write sends one raw framed payload to stdin. The ready/exited checks happen
+// under the lock, but the pipe write itself must not: a child that stops
+// draining stdin would wedge this goroutine while it holds t.mu, and Close —
+// which needs the lock to kill the process group and thereby unblock this very
+// write — would deadlock behind it. A Write racing Close/EndInput instead gets
+// a write-on-closed-pipe error, which is reported as a connection error.
 func (t *subprocessTransport) Write(ctx context.Context, p []byte) error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return &ErrCLIConnection{Msg: "write cancelled", Err: err}
+	}
 
-	if !t.ready || t.stdin == nil {
+	t.mu.Lock()
+	stdin, ready, exitErr := t.stdin, t.ready, t.exitErr
+	t.mu.Unlock()
+
+	if !ready || stdin == nil {
 		return &ErrCLIConnection{Msg: "transport is not ready for writing"}
 	}
 
-	if t.exitErr != nil {
-		return &ErrCLIConnection{Msg: "cannot write to process that exited with error", Err: t.exitErr}
+	if exitErr != nil {
+		return &ErrCLIConnection{Msg: "cannot write to process that exited with error", Err: exitErr}
 	}
 
-	if _, err := t.stdin.Write(p); err != nil {
-		t.ready = false
-		t.exitErr = &ErrCLIConnection{Msg: "failed to write to process stdin", Err: err}
+	if _, err := stdin.Write(p); err != nil {
+		werr := &ErrCLIConnection{Msg: "failed to write to process stdin", Err: err}
 
-		return t.exitErr
+		t.mu.Lock()
+		t.ready = false
+		if t.exitErr == nil {
+			t.exitErr = werr
+		}
+		t.mu.Unlock()
+
+		return werr
 	}
 
 	return nil
@@ -415,10 +437,16 @@ func (t *subprocessTransport) reap(cmd *exec.Cmd, yield func(json.RawMessage, er
 }
 
 // stderrText returns the captured stderr text, or a placeholder when stderr was
-// not piped.
+// not piped. It waits for the drain goroutine to finish so the final lines —
+// usually the ones explaining a non-zero exit — are not lost to the race
+// between cmd.Wait closing the pipe and the scanner still reading it.
 func (t *subprocessTransport) stderrText() string {
 	if t.stderrBuf == nil {
 		return "Check stderr output for details"
+	}
+
+	if t.stderrDone != nil {
+		<-t.stderrDone
 	}
 
 	return t.stderrBuf.String()

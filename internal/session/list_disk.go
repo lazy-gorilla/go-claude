@@ -178,8 +178,14 @@ func readTranscriptEntries(path string) ([]transcriptEntry, error) {
 }
 
 // pageSessions applies Python's offset/limit slicing semantics to a session
-// list (limit>0 -> [offset:offset+limit]; else offset>0 -> [offset:]).
+// list (limit>0 -> [offset:offset+limit]; else offset>0 -> [offset:]). A
+// negative offset (reachable via the exported API) is clamped to 0 — slicing
+// with it would panic.
 func pageSessions(infos []SDKSessionInfo, limit *int, offset int) []SDKSessionInfo {
+	if offset < 0 {
+		offset = 0
+	}
+
 	if limit != nil && *limit > 0 {
 		if offset >= len(infos) {
 			return []SDKSessionInfo{}

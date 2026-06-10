@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -80,7 +81,8 @@ type mirrorEntry struct {
 // or MaxPendingBytes an eager flush fires in the background so memory stays flat
 // during long turns. Adapter failures are retried with backoff (timeouts are
 // not retried) and never propagate — the local-disk transcript is already
-// durable. A drain lock serializes appends so enqueue order holds.
+// durable. A flush lock held across detach+append serializes racing flushes so
+// store order always matches enqueue order.
 type TranscriptMirrorBatcher struct {
 	store       Store
 	projectsDir string
@@ -95,7 +97,7 @@ type TranscriptMirrorBatcher struct {
 	pendingEntries int
 	pendingBytes   int
 
-	drain   sync.Mutex // serializes flushes for append ordering
+	flushMu sync.Mutex // serializes detach+append so store order matches enqueue order
 	flushWG sync.WaitGroup
 }
 
@@ -156,9 +158,13 @@ func (b *TranscriptMirrorBatcher) Close(ctx context.Context) {
 	b.drainOnce(context.WithoutCancel(ctx))
 }
 
-// drainOnce detaches the pending buffer, then sends under the drain lock so
-// append ordering holds. Errors are reported after releasing the lock.
+// drainOnce detaches the pending buffer and sends it, all under the flush
+// lock — detach and append must be atomic with respect to other flushes, or a
+// racing flush could detach a later batch and append it first. b.mu is never
+// held across the store call. Errors are reported after releasing the lock.
 func (b *TranscriptMirrorBatcher) drainOnce(ctx context.Context) {
+	b.flushMu.Lock()
+
 	b.mu.Lock()
 	items := b.pending
 	b.pending = nil
@@ -168,24 +174,24 @@ func (b *TranscriptMirrorBatcher) drainOnce(ctx context.Context) {
 
 	var errors []mirrorErr
 
-	b.drain.Lock()
 	if len(items) > 0 {
 		errors = b.doFlush(ctx, items)
 	}
-	b.drain.Unlock()
+	b.flushMu.Unlock()
 
 	if b.onError == nil {
 		return
 	}
 
 	for _, e := range errors {
-		key := e.key
-		b.onError(ctx, &key, e.message)
+		b.onError(ctx, e.key, e.message)
 	}
 }
 
+// mirrorErr is a dropped-batch report; key is nil when the frame's filePath
+// could not be mapped to a Key.
 type mirrorErr struct {
-	key     Key
+	key     *Key
 	message string
 }
 
@@ -204,11 +210,17 @@ func (b *TranscriptMirrorBatcher) doFlush(ctx context.Context, items []mirrorEnt
 
 		key := FilePathToSessionKey(fp, b.projectsDir)
 		if key == nil {
+			// Unmappable paths must surface — silently dropping the batch
+			// would leave no diagnostic at all.
+			errors = append(errors, mirrorErr{message: fmt.Sprintf(
+				"transcript mirror: dropping batch of %d entries: file path %q cannot be mapped to a session key under %q",
+				len(entries), fp, b.projectsDir)})
+
 			continue
 		}
 
 		if err := b.sendWithRetry(ctx, *key, entries); err != nil {
-			errors = append(errors, mirrorErr{key: *key, message: err.Error()})
+			errors = append(errors, mirrorErr{key: key, message: err.Error()})
 		}
 	}
 
@@ -234,13 +246,22 @@ func coalesceByPath(items []mirrorEntry) ([]string, map[string][]StoreEntry) {
 
 // sendWithRetry attempts store.Append up to mirrorAppendMaxAttempts times with
 // backoff. Timeouts (deadline exceeded) are not retried since the in-flight
-// call may still land. It returns the last error on total failure.
+// call may still land, and backoff is abandoned as soon as ctx is cancelled —
+// there is no point waiting out a sleep for an attempt that cannot succeed.
+// It returns the last error on total failure.
 func (b *TranscriptMirrorBatcher) sendWithRetry(ctx context.Context, key Key, entries []StoreEntry) error {
 	var lastErr error
 
 	for attempt := 0; attempt < mirrorAppendMaxAttempts; attempt++ {
 		if attempt > 0 {
-			time.Sleep(mirrorAppendBackoff[attempt-1])
+			timer := time.NewTimer(mirrorAppendBackoff[attempt-1])
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+
+				return ctx.Err()
+			case <-timer.C:
+			}
 		}
 
 		attemptCtx, cancel := context.WithTimeout(ctx, b.sendTimeout)

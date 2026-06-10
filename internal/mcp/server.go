@@ -93,20 +93,31 @@ func (s *SDKServerConfig) toolIndex() map[string]*SdkMcpTool {
 	return idx
 }
 
-// toolsListResult builds the JSON-RPC tools/list result body.
+// defaultInputSchema is the minimal valid JSON Schema substituted for tools
+// defined without one: the MCP spec requires inputSchema on every tool, so
+// tools/list must never omit it.
+const defaultInputSchema = `{"type":"object"}`
+
+// toolsListResult builds the JSON-RPC tools/list result body. Every entry
+// carries inputSchema (defaulted for schema-less tools) per the MCP spec.
 func (s *SDKServerConfig) toolsListResult() (json.RawMessage, error) {
 	type toolWire struct {
 		Name        string          `json:"name"`
 		Description string          `json:"description,omitempty"`
-		InputSchema json.RawMessage `json:"inputSchema,omitempty"`
+		InputSchema json.RawMessage `json:"inputSchema"`
 	}
 
 	items := make([]toolWire, 0, len(s.Tools))
 	for _, t := range s.Tools {
+		schema := t.InputSchema
+		if len(schema) == 0 {
+			schema = json.RawMessage(defaultInputSchema)
+		}
+
 		items = append(items, toolWire{
 			Name:        t.Name,
 			Description: t.Description,
-			InputSchema: t.InputSchema,
+			InputSchema: schema,
 		})
 	}
 

@@ -3,6 +3,8 @@ package config
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -352,7 +354,11 @@ func TestSettingsValueMergesSandbox(t *testing.T) {
 		Settings: `{"foo":"bar"}`,
 		Sandbox:  &SandboxSettings{Enabled: &enabled},
 	}
-	v := o.settingsValue()
+	v, err := o.settingsValue()
+	if err != nil {
+		t.Fatalf("settingsValue: %v", err)
+	}
+
 	if v == "" {
 		t.Fatal("expected merged settings value")
 	}
@@ -363,9 +369,107 @@ func TestSettingsValueMergesSandbox(t *testing.T) {
 	}
 
 	o2 := &Options{Settings: "/path/only.json"}
-	if got := o2.settingsValue(); got != "/path/only.json" {
+
+	got, err := o2.settingsValue()
+	if err != nil {
+		t.Fatalf("settingsValue passthrough: %v", err)
+	}
+
+	if got != "/path/only.json" {
 		t.Fatalf("settings passthrough got %q", got)
 	}
+}
+
+// TestSettingsFilePathMergesSandbox confirms a Settings file path is loaded
+// and merged with the sandbox (the sandbox key wins) instead of being silently
+// replaced by the sandbox object alone.
+func TestSettingsFilePathMergesSandbox(t *testing.T) {
+	enabled := true
+	path := filepath.Join(t.TempDir(), "settings.json")
+	body := []byte(`{"foo":"bar","sandbox":{"enabled":false}}`)
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatalf("write settings file: %v", err)
+	}
+
+	o := &Options{
+		Settings: path,
+		Sandbox:  &SandboxSettings{Enabled: &enabled},
+	}
+
+	v, err := o.settingsValue()
+	if err != nil {
+		t.Fatalf("settingsValue: %v", err)
+	}
+
+	var merged map[string]any
+	if err := json.Unmarshal([]byte(v), &merged); err != nil {
+		t.Fatalf("merged value is not JSON: %q", v)
+	}
+
+	if merged["foo"] != "bar" {
+		t.Errorf("file settings dropped: %#v", merged)
+	}
+
+	sandbox, ok := merged["sandbox"].(map[string]any)
+	if !ok {
+		t.Fatalf("sandbox missing: %#v", merged)
+	}
+
+	if sandbox["enabled"] != true {
+		t.Errorf("sandbox key must win over the file's: %#v", sandbox)
+	}
+}
+
+// TestSettingsFilePathErrors confirms an unreadable or malformed settings file
+// surfaces a descriptive error, and that ToFlags then passes the raw value
+// through verbatim so the CLI reports the failure.
+func TestSettingsFilePathErrors(t *testing.T) {
+	enabled := true
+	dir := t.TempDir()
+
+	broken := filepath.Join(dir, "broken.json")
+	if err := os.WriteFile(broken, []byte(`{not json`), 0o600); err != nil {
+		t.Fatalf("write broken file: %v", err)
+	}
+
+	tests := []struct {
+		name string
+		path string
+	}{
+		{name: "missing-file", path: filepath.Join(dir, "absent.json")},
+		{name: "malformed-file", path: broken},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			o := &Options{
+				Settings: tt.path,
+				Sandbox:  &SandboxSettings{Enabled: &enabled},
+			}
+
+			if _, err := o.settingsValue(); err == nil {
+				t.Fatal("expected error for unusable settings file")
+			} else if !containsSub(err.Error(), tt.path) {
+				t.Fatalf("error does not name the file: %v", err)
+			}
+
+			argv := o.ToFlags()
+			if !hasFlagValue(argv, "--settings", tt.path) {
+				t.Fatalf("expected verbatim --settings %q in %#v", tt.path, argv)
+			}
+		})
+	}
+}
+
+// hasFlagValue reports whether argv contains flag immediately followed by value.
+func hasFlagValue(argv []string, flag, value string) bool {
+	for i := 0; i+1 < len(argv); i++ {
+		if argv[i] == flag && argv[i+1] == value {
+			return true
+		}
+	}
+
+	return false
 }
 
 // TestSessionMirrorFlag confirms a configured SessionStore renders the flag.

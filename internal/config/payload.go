@@ -106,7 +106,7 @@ func (o *Options) buildHooksConfig(
 // matcherToWire renders one HookMatcher into its initialize-payload entry,
 // assigning a callback ID per hook and recording the registration. The "matcher"
 // key is always present (null when nil); "timeout" is added only when set,
-// rendered in whole seconds.
+// rendered in fractional seconds so sub-second durations survive the wire.
 func matcherToWire(
 	matcher hook.Matcher,
 	next *int,
@@ -131,7 +131,7 @@ func matcherToWire(
 	}
 
 	if matcher.Timeout != nil {
-		entry["timeout"] = int(matcher.Timeout.Seconds())
+		entry["timeout"] = matcher.Timeout.Seconds()
 	}
 
 	return entry

@@ -19,11 +19,22 @@ func (e *Engine) spawnInbound(ctx context.Context, raw json.RawMessage) {
 
 	hctx, cancel := context.WithCancel(ctx)
 
+	// The closed check, WaitGroup.Add, and inflight registration form one
+	// critical section: Close sets closed then drains inflight under the same
+	// lock before calling handlersWG.Wait, so a spawn either lands fully before
+	// the drain (and gets cancelled + awaited) or observes closed and aborts.
+	// Splitting them allows Add to race Wait from a zero counter, which panics.
 	e.inflightMu.Lock()
-	e.inflight[req.RequestID] = cancel
-	e.inflightMu.Unlock()
+	if e.closed.Load() {
+		e.inflightMu.Unlock()
+		cancel()
 
+		return
+	}
+
+	e.inflight[req.RequestID] = cancel
 	e.handlersWG.Add(1)
+	e.inflightMu.Unlock()
 
 	go func() {
 		defer e.handlersWG.Done()

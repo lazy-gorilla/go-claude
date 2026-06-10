@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/chai-rs/go-claude/internal/hook"
 )
@@ -110,6 +111,75 @@ func TestInitializePayloadNilMatcher(t *testing.T) {
 		t.Fatalf("expected present nil matcher, got present=%v v=%v", present, v)
 	}
 }
+
+// TestInitializePayloadHookTimeout pins the timeout wire rendering: omitted
+// when unset, fractional seconds when set so sub-second values survive.
+func TestInitializePayloadHookTimeout(t *testing.T) {
+	cb := func(
+		ctx context.Context,
+		in hook.Input,
+		toolUseID *string,
+		hctx hook.Context,
+	) (hook.JSONOutput, error) {
+		return nil, nil
+	}
+
+	tests := []struct {
+		name        string
+		timeout     *time.Duration
+		wantPresent bool
+		want        float64
+	}{
+		{name: "unset-omits", timeout: nil, wantPresent: false},
+		{
+			name:        "sub-second",
+			timeout:     durptr(500 * time.Millisecond),
+			wantPresent: true,
+			want:        0.5,
+		},
+		{
+			name:        "whole-seconds",
+			timeout:     durptr(3 * time.Second),
+			wantPresent: true,
+			want:        3,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			o := &Options{
+				Hooks: map[hook.Event][]hook.Matcher{
+					hook.PreToolUse: {
+						{Hooks: []hook.Callback{cb}, Timeout: tt.timeout},
+					},
+				},
+			}
+
+			payload, _ := o.InitializePayload()
+			entries := payload["hooks"].(map[string]any)[hook.PreToolUse].([]map[string]any)
+
+			v, present := entries[0]["timeout"]
+			if present != tt.wantPresent {
+				t.Fatalf("timeout present=%v want %v", present, tt.wantPresent)
+			}
+
+			if !tt.wantPresent {
+				return
+			}
+
+			secs, ok := v.(float64)
+			if !ok {
+				t.Fatalf("timeout = %#v (%T), want float64 seconds", v, v)
+			}
+
+			if secs != tt.want {
+				t.Errorf("timeout = %v, want %v", secs, tt.want)
+			}
+		})
+	}
+}
+
+func durptr(d time.Duration) *time.Duration { return &d }
 
 // TestInitializePayloadAgents confirms agent definitions are serialized with the
 // camelCase wire keys, dropping unset fields.

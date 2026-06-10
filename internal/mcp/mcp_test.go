@@ -282,6 +282,103 @@ func TestToolResultMarshal(t *testing.T) {
 	}
 }
 
+// TestToolsListDefaultInputSchema verifies a tool built without an input
+// schema reports the minimal object schema in tools/list — the MCP spec
+// requires inputSchema on every tool.
+func TestToolsListDefaultInputSchema(t *testing.T) {
+	s := buildServer(t)
+	resp := rpc(t, s, 7, "tools/list", nil)
+
+	result, ok := resp["result"].(map[string]any)
+	if !ok {
+		t.Fatalf("result is not an object")
+	}
+
+	tools, ok := result["tools"].([]any)
+	if !ok || len(tools) != 2 {
+		t.Fatalf("tools = %#v, want 2 entries", result["tools"])
+	}
+
+	explicit := tools[0].(map[string]any)
+	schema, ok := explicit["inputSchema"].(map[string]any)
+	if !ok {
+		t.Fatalf("explicit inputSchema missing: %#v", explicit)
+	}
+
+	if _, ok := schema["properties"]; !ok {
+		t.Errorf("explicit schema lost properties: %#v", schema)
+	}
+
+	schemaless := tools[1].(map[string]any)
+	def, ok := schemaless["inputSchema"].(map[string]any)
+	if !ok {
+		t.Fatalf("inputSchema missing on schema-less tool: %#v", schemaless)
+	}
+
+	if def["type"] != "object" {
+		t.Errorf("default schema type = %v, want object", def["type"])
+	}
+}
+
+// TestToolsCallNilResultContent verifies a handler returning (nil, nil) yields
+// an empty content array, never null — the MCP wire format requires an array.
+func TestToolsCallNilResultContent(t *testing.T) {
+	tool, err := NewTool("nilret",
+		func(_ context.Context, _ json.RawMessage) (*ToolResult, error) {
+			return nil, nil
+		})
+	if err != nil {
+		t.Fatalf("NewTool: %v", err)
+	}
+
+	s := CreateSdkMcpServer("nil-server", "0.0.1", []*SdkMcpTool{tool})
+	resp := rpc(t, s, 8, "tools/call", map[string]any{
+		"name":      "nilret",
+		"arguments": map[string]any{},
+	})
+
+	if resp["error"] != nil {
+		t.Fatalf("unexpected error: %v", resp["error"])
+	}
+
+	result, ok := resp["result"].(map[string]any)
+	if !ok {
+		t.Fatalf("result is not an object")
+	}
+
+	content, ok := result["content"].([]any)
+	if !ok {
+		t.Fatalf("content = %#v (%T), want array", result["content"], result["content"])
+	}
+
+	if len(content) != 0 {
+		t.Errorf("len(content) = %d, want 0", len(content))
+	}
+}
+
+// TestToolResultMarshalNilContent verifies nil Content marshals as an empty
+// array, matching the MCP wire format.
+func TestToolResultMarshalNilContent(t *testing.T) {
+	b, err := json.Marshal(&ToolResult{})
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+
+	content, ok := m["content"].([]any)
+	if !ok {
+		t.Fatalf("content = %#v (%T), want array", m["content"], m["content"])
+	}
+
+	if len(content) != 0 {
+		t.Errorf("len(content) = %d, want 0", len(content))
+	}
+}
+
 // TestCreateSdkMcpServer verifies the constructor sets all fields correctly.
 func TestCreateSdkMcpServer(t *testing.T) {
 	tool, _ := NewTool("t", func(_ context.Context, _ json.RawMessage) (*ToolResult, error) {

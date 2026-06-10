@@ -1,6 +1,8 @@
 package session
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -64,6 +66,35 @@ func TestProjectKeyForDirectoryDeterministic(t *testing.T) {
 
 	if strings.ContainsAny(a, "/ ") {
 		t.Errorf("project key %q contains illegal chars", a)
+	}
+}
+
+func TestProjectKeyForNonexistentDirectoryAppliesAbsClean(t *testing.T) {
+	t.Parallel()
+
+	// EvalSymlinks fails for missing paths; abs+clean must still apply so
+	// trailing-slash and relative spellings agree with the CLI's keys.
+	withSlash := ProjectKeyForDirectory("/no/such/dir-xyz/")
+
+	without := ProjectKeyForDirectory("/no/such/dir-xyz")
+	if withSlash != without {
+		t.Errorf("trailing slash changed key: %q vs %q", withSlash, without)
+	}
+
+	if want := "-no-such-dir-xyz"; without != want {
+		t.Errorf("ProjectKeyForDirectory(/no/such/dir-xyz) = %q, want %q", without, want)
+	}
+
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("getwd: %v", err)
+	}
+
+	rel := ProjectKeyForDirectory("no-such-rel-dir-xyz")
+
+	abs := ProjectKeyForDirectory(filepath.Join(wd, "no-such-rel-dir-xyz"))
+	if rel != abs {
+		t.Errorf("relative nonexistent path not absolutized: %q vs %q", rel, abs)
 	}
 }
 

@@ -272,3 +272,10 @@ func WithEnableFileCheckpointing(v bool) Option { return config.WithEnableFileCh
 
 // WithCLIPath overrides the CLI executable path.
 func WithCLIPath(path string) Option { return config.WithCLIPath(path) }
+
+// WithTransport overrides the default subprocess transport with a custom
+// Transport implementation. The supplied transport is used as-is: Connect
+// connects it, the engine reads/writes frames over it, and Close closes it.
+// Use it to drive the SDK against a fake CLI in tests (see the claudetest
+// package) or to reach a remote claude process.
+func WithTransport(tr Transport) Option { return config.WithTransport(tr) }

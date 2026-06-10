@@ -33,9 +33,11 @@ func newMessageStream(engine *control.Engine) *MessageStream {
 }
 
 // Recv returns the next message. It returns io.EOF once the terminal
-// ResultMessage has been delivered, or once the underlying stream closes
-// (end-of-process). The ResultMessage IS returned before EOF, matching the
-// Python receive_response contract.
+// ResultMessage has been delivered (the ResultMessage IS returned before EOF,
+// matching the Python receive_response contract). If the stream ends without a
+// result because the session died — the CLI exited non-zero (*ProcessError), a
+// frame failed to decode (*CLIJSONDecodeError), or a known message type was
+// malformed (*MessageParseError) — that error is returned instead of io.EOF.
 func (s *MessageStream) Recv() (Message, error) {
 	if s.done {
 		return nil, io.EOF
@@ -44,6 +46,10 @@ func (s *MessageStream) Recv() (Message, error) {
 	msg, ok := <-s.ch
 	if !ok {
 		s.done = true
+
+		if err := s.engine.Err(); err != nil {
+			return nil, err
+		}
 
 		return nil, io.EOF
 	}

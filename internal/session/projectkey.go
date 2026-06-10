@@ -96,12 +96,19 @@ func sanitizePath(name string) string {
 }
 
 // canonicalizePath resolves a directory to its canonical form: EvalSymlinks
-// (realpath), then absolute, then NFC normalization. Resolution failures fall
-// back to the NFC-normalized input, matching Python's OSError tolerance.
+// (realpath), then absolute, then NFC normalization. When resolution fails
+// (e.g. the path does not exist) abs+clean still apply — the CLI always
+// canonicalizes that far, and skipping it would make "/x/" and "/x" (or a
+// relative spelling) yield different project keys.
 func canonicalizePath(d string) string {
 	resolved, err := filepath.EvalSymlinks(d)
 	if err != nil {
-		return norm.NFC.String(d)
+		abs, absErr := filepath.Abs(d)
+		if absErr != nil {
+			return norm.NFC.String(filepath.Clean(d))
+		}
+
+		return norm.NFC.String(abs)
 	}
 
 	abs, err := filepath.Abs(resolved)

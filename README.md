@@ -29,7 +29,13 @@ import claude "github.com/chai-rs/go-claude"
 
 ## Quick start — one-shot `Query`
 
-`Query` is fire-and-forget: it connects a fresh session, sends one prompt, and streams the result. Drain the stream to completion, then `Close` it to reap the subprocess.
+The shortest path is `QueryText`: one prompt in, final text out.
+
+```go
+answer, err := claude.QueryText(ctx, "What is the capital of France?")
+```
+
+For streaming, `Query` is fire-and-forget: it connects a fresh session, sends one prompt, and streams the result. Drain the stream to completion, then `Close` it to reap the subprocess.
 
 ```go
 package main
@@ -57,15 +63,13 @@ func main() {
 		}
 
 		if am, ok := msg.(*claude.AssistantMessage); ok {
-			for _, block := range am.Content {
-				if tb, ok := block.(*claude.TextBlock); ok {
-					fmt.Println(tb.Text)
-				}
-			}
+			fmt.Println(am.Text())
 		}
 	}
 }
 ```
+
+`AssistantMessage.Text()` concatenates the text blocks; type-switch on `msg` / `am.Content` when you need tool calls, thinking, or stream events.
 
 `Query` cannot use a `CanUseTool` permission callback (that needs streaming mode) — use `Client` for tool gating.
 
@@ -93,6 +97,28 @@ for msg, err := range stream.Seq() {
 }
 ```
 
+The context passed to `Connect` governs connection establishment only — cancelling it later does **not** kill the session. The subprocess lives until `Close`.
+
+## Errors
+
+Every SDK error matches `errors.Is(err, claude.ErrClaudeSDK)` and has a concrete type for `errors.As`: `CLINotFoundError`, `CLIConnectionError`, `ProcessError` (CLI exited non-zero; carries `ExitCode` and captured stderr), `CLIJSONDecodeError`, `MessageParseError`, `ControlProtocolError`, `ConfigError`, `ValidationError`, `SessionError`.
+
+Two distinct failure surfaces to handle:
+
+- **Stream errors** — if the session dies mid-turn, `Recv`/`Seq` yield the fatal error (e.g. `*ProcessError`) after the buffered messages; a clean end is plain `io.EOF` (`Seq` just stops).
+- **Turn errors** — a completed-but-failed turn is NOT a Go error: the terminal `ResultMessage` arrives with `IsError: true` and the subtype/errors fields set (e.g. budget exceeded, max turns). Check `res.IsError` if you need to distinguish success from failure.
+
+## Resuming a session
+
+The session ID arrives on every message of a turn — most conveniently on the terminal `ResultMessage.SessionID`. Store it, then pass it to `WithResume` later (`ListSessions` can also recover IDs from disk):
+
+```go
+stream, err := claude.Query(ctx, "Continue where we left off.",
+	claude.WithResume(sessionID))
+```
+
+`WithForkSession(true)` branches the resumed conversation instead of appending to it.
+
 ## Configuration
 
 Options are functional (`With*`) and passed to both `Query` and `NewClient`:
@@ -118,7 +144,7 @@ Covered areas: model, system prompt, max turns, working/added directories, env, 
 | Budget | Hard USD cap per run | `WithMaxBudgetUSD` | `max_budget_usd` |
 | Tool gating | Allow/deny each tool call live | `WithCanUseTool` (Client only) | `tool_permission_callback` |
 | Hooks | PreToolUse/PostToolUse/Stop/… matchers; block or rewrite | `WithHooks` | `hooks` |
-| In-proc MCP | Expose Go funcs as Claude tools | `NewTool` + `CreateSdkMcpServer` | `mcp_calculator` |
+| In-proc MCP | Expose Go funcs as Claude tools | `NewTool` + `CreateSdkMcpServer` (tools are named `mcp__<server>__<tool>` — use that full name in `WithAllowedTools` / permission rules) | `mcp_calculator` |
 | Turn control | Interrupt, stop task, swap model/mode, rewind files | `Interrupt`, `StopTask`, `SetModel`, `SetPermissionMode`, `RewindFiles` | — |
 | Continuity | Resume / continue / fork | `WithResume` / `WithContinueConversation` / `WithForkSession` | — |
 | History | Browse recorded sessions | `ListSessions` / `GetSessionInfo` / `GetSessionMessages` | `list_sessions` |
@@ -158,6 +184,25 @@ go run ./examples/quick_start
 - **Some live-state returns are untyped** — `GetServerInfo` / `GetContextUsage` hand back `json.RawMessage` to parse.
 
 See [`docs/capabilities-report.md`](docs/capabilities-report.md) for the full capabilities-and-limitations matrix with source citations.
+
+## Testing your code
+
+The [`claudetest`](claudetest/) package provides a scriptable in-memory transport so code built on the SDK can be tested without the real CLI. Inject it with `WithTransport`, script the session, assert on what was written:
+
+```go
+tr := claudetest.NewFakeTransport()
+
+c, _ := claude.NewClient(claude.WithTransport(tr))
+_ = c.Connect(ctx)
+
+stream, _ := c.Query(ctx, "2+2?")
+tr.EmitAssistantText("s1", "4")
+tr.EmitResult("s1")
+
+for msg, err := range stream.Seq() { /* assert */ }
+```
+
+The fake auto-answers control requests (initialize, interrupt, …) so the handshake just works; `FailWith` scripts a mid-turn process death, and `Writes()` exposes every frame the SDK sent. `WithTransport` also accepts any custom `claude.Transport` implementation (e.g. a remote process bridge).
 
 ## Development
 

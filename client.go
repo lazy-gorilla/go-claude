@@ -3,6 +3,7 @@ package claude
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sync"
 
 	"github.com/chai-rs/go-claude/internal/config"
@@ -97,7 +98,12 @@ func (c *Client) Connect(ctx context.Context) error {
 
 	effective := c.effectiveOptions()
 
-	c.tr = transport.New(effective)
+	tr, err := transportFor(effective)
+	if err != nil {
+		return err
+	}
+
+	c.tr = tr
 	c.engine = control.NewEngine(c.tr, effective)
 
 	if err := c.startConnected(ctx, effective); err != nil {
@@ -156,6 +162,23 @@ func (c *Client) effectiveOptions() *config.Options {
 	}
 
 	return &eff
+}
+
+// transportFor returns the transport to connect: the caller-injected one when
+// WithTransport was used (rejecting a value of the wrong type with a
+// *ConfigError), otherwise the default subprocess transport.
+func transportFor(o *config.Options) (transport.Transport, error) {
+	if o.Transport == nil {
+		return transport.New(o), nil
+	}
+
+	tr, ok := o.Transport.(transport.Transport)
+	if !ok {
+		return nil, &ConfigError{Msg: fmt.Sprintf(
+			"WithTransport value of type %T does not implement claude.Transport", o.Transport)}
+	}
+
+	return tr, nil
 }
 
 // withConfigDir returns a copy of env with CLAUDE_CONFIG_DIR set to dir so the

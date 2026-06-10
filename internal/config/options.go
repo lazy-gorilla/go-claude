@@ -225,6 +225,13 @@ type Options struct {
 
 	// CLIPath overrides the resolved CLI executable path; "" auto-resolves.
 	CLIPath string
+
+	// Transport overrides the subprocess transport with a caller-supplied
+	// implementation (any value implementing the root package's Transport
+	// interface). Typed as any because config cannot import the transport
+	// package; the client asserts the concrete interface at Connect. Used for
+	// testing against a fake CLI and for custom remote transports.
+	Transport any
 }
 
 // Option mutates an Options during NewOptions. It returns an error to support
@@ -458,4 +465,10 @@ func WithEnableFileCheckpointing(v bool) Option {
 // WithCLIPath overrides the CLI executable path.
 func WithCLIPath(path string) Option {
 	return func(o *Options) error { o.CLIPath = path; return nil }
+}
+
+// WithTransport overrides the subprocess transport (a value implementing the
+// root package's Transport interface; asserted at Connect).
+func WithTransport(tr any) Option {
+	return func(o *Options) error { o.Transport = tr; return nil }
 }

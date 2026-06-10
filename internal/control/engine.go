@@ -80,6 +80,9 @@ type Engine struct {
 	lastErrMu   sync.Mutex
 	lastErrText *string
 
+	fatalMu  sync.Mutex
+	fatalErr error
+
 	mirror *session.TranscriptMirrorBatcher
 
 	initMu     sync.Mutex
@@ -142,29 +145,50 @@ func (e *Engine) Start(ctx context.Context) {
 	})
 }
 
-// ReadMessages returns the channel of parsed conversation messages. It is
-// closed when the stream ends; a fatal stream error is delivered as the final
-// message via a *conversation.SystemMessage carrying subtype "error" is NOT
-// used — instead the error is surfaced through the readLoop's error frame. The
-// channel close is the end-of-stream signal.
+// ReadMessages returns the channel of parsed conversation messages. The
+// channel close is the end-of-stream signal; after it closes, Err reports
+// whether the stream ended because of a fatal error (process exit, decode
+// failure, malformed known-type message) rather than a clean shutdown.
 func (e *Engine) ReadMessages() <-chan conversation.Message {
 	return e.out
+}
+
+// Err returns the fatal error that terminated the stream, or nil after a clean
+// end. It is meaningful once the ReadMessages channel has closed.
+func (e *Engine) Err() error {
+	e.fatalMu.Lock()
+	defer e.fatalMu.Unlock()
+
+	return e.fatalErr
+}
+
+// recordFatal stores the first fatal stream error; later errors are dropped so
+// the root cause wins.
+func (e *Engine) recordFatal(err error) {
+	e.fatalMu.Lock()
+	if e.fatalErr == nil {
+		e.fatalErr = err
+	}
+	e.fatalMu.Unlock()
 }
 
 // readLoop is the demultiplexer goroutine. It pulls raw frames from the
 // transport and routes each by top-level type, exactly mirroring the Python
 // SDK's Query._read_messages.
 func (e *Engine) readLoop(ctx context.Context) {
+	// drainPending is deferred (and registered first, so it runs last) because
+	// every exit path — fatal transport error, engine closed, abandoned send —
+	// must fail outstanding control requests fast instead of letting them ride
+	// out their 60s timeouts.
+	defer e.drainPendingFromErr()
 	defer close(e.out)
 	defer close(e.readDone)
 	defer e.finishMirror(ctx)
 	defer e.firstResultSignal()
 
-	var fatal error
-
 	for raw, err := range e.tr.ReadMessages() {
 		if err != nil {
-			fatal = err
+			e.recordFatal(err)
 
 			break
 		}
@@ -177,8 +201,6 @@ func (e *Engine) readLoop(ctx context.Context) {
 			return
 		}
 	}
-
-	e.drainPending(fatal)
 }
 
 // route dispatches one raw frame. It returns true only when the loop must stop
@@ -289,11 +311,19 @@ func joinErrors(errs []string) string {
 
 // forward parses the raw frame into a conversation message and sends it on the
 // out channel. An unknown message type (ParseMessage returns nil, nil) is
-// silently dropped, matching the Python parse_message skip. It returns true if
-// the send was abandoned because the engine is closed.
+// silently dropped, matching the Python parse_message skip; a malformed known
+// type is fatal (recorded and ends the stream), matching the Python
+// MessageParseError raise. It returns true when the loop must stop — fatal
+// parse error, or the send was abandoned because the engine is closed.
 func (e *Engine) forward(raw json.RawMessage) bool {
 	msg, err := conversation.ParseMessage(raw)
-	if err != nil || msg == nil {
+	if err != nil {
+		e.recordFatal(err)
+
+		return true
+	}
+
+	if msg == nil {
 		return false
 	}
 
@@ -363,6 +393,12 @@ func (e *Engine) handleCancel(raw json.RawMessage) {
 	if ok {
 		cancel()
 	}
+}
+
+// drainPendingFromErr drains with the recorded fatal error (if any) as the
+// failure text.
+func (e *Engine) drainPendingFromErr() {
+	e.drainPending(e.Err())
 }
 
 // drainPending unblocks every pending control request when the stream ends so
@@ -523,6 +559,9 @@ func (e *Engine) Close(ctx context.Context) error {
 		// it can observe the closed transport and exit.
 		close(e.stopSend)
 
+		// Same lock spawnInbound holds across its closed-check + Add, so after
+		// this section no new handler can register and every registered one has
+		// been cancelled — making the Wait below race-free.
 		e.inflightMu.Lock()
 		for id, cancel := range e.inflight {
 			delete(e.inflight, id)
@@ -530,9 +569,12 @@ func (e *Engine) Close(ctx context.Context) error {
 		}
 		e.inflightMu.Unlock()
 
-		e.handlersWG.Wait()
-
+		// Close the transport BEFORE waiting on handlers: a handler can be
+		// blocked in an uncancellable stdin pipe write, and only killing the
+		// process (closing the pipe) unblocks it. Waiting first would deadlock.
 		err = e.tr.Close()
+
+		e.handlersWG.Wait()
 
 		// Only wait for the read loop if Start actually launched it. A Connect
 		// that fails at the transport stage (bad CLI path, version check) tears

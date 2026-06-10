@@ -69,3 +69,21 @@ func TestPageMessagesOffsetLimit(t *testing.T) {
 		t.Errorf("pageMessages(limit=2, offset=1) = %+v", got)
 	}
 }
+
+func TestPageMessagesNegativeOffsetClamps(t *testing.T) {
+	t.Parallel()
+
+	msgs := []Message{{UUID: "1"}, {UUID: "2"}, {UUID: "3"}}
+
+	// Reachable via GetSessionMessages(offset int); panicked before the clamp.
+	limit := 2
+
+	got := pageMessages(msgs, &limit, -1)
+	if len(got) != 2 || got[0].UUID != "1" || got[1].UUID != "2" {
+		t.Errorf("pageMessages(limit=2, offset=-1) = %+v, want first two", got)
+	}
+
+	if got := pageMessages(msgs, nil, -5); len(got) != 3 {
+		t.Errorf("pageMessages(nil limit, offset=-5) = %+v, want all", got)
+	}
+}

@@ -24,14 +24,20 @@ type ToolResult struct {
 }
 
 // MarshalJSON emits {content:[…], isError:true} only when IsError is set,
-// matching the Python SDK wire format.
+// matching the Python SDK wire format. A nil Content renders as an empty
+// array, never null — the MCP wire format requires content to be an array.
 func (r *ToolResult) MarshalJSON() ([]byte, error) {
 	type plain struct {
 		Content []any `json:"content"`
 		IsError bool  `json:"isError,omitempty"`
 	}
 
-	return json.Marshal(plain{Content: r.Content, IsError: r.IsError})
+	content := r.Content
+	if content == nil {
+		content = []any{}
+	}
+
+	return json.Marshal(plain{Content: content, IsError: r.IsError})
 }
 
 // SdkMcpTool is the definition of a single in-process MCP tool. It mirrors

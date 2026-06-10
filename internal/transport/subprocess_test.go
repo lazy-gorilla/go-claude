@@ -237,8 +237,9 @@ func TestWriteBeforeConnectFails(t *testing.T) {
 	}
 }
 
-func TestContextCancelReapsChild(t *testing.T) {
-	// A stub that sleeps far longer than the test; ctx cancel must kill it.
+func TestConnectCtxCancelDoesNotKillSession(t *testing.T) {
+	// The Connect ctx governs connection establishment only: cancelling it
+	// after Connect must NOT kill a live session. Close reaps the child.
 	stub := writeStubCLI(t, "#!/bin/sh\nsleep 30\n")
 	tr := newTestTransport(t, stub)
 
@@ -252,25 +253,30 @@ func TestContextCancelReapsChild(t *testing.T) {
 
 	cancel()
 
-	// Reading drains and reaps; with the child killed, iteration ends.
+	// Give a (wrong) ctx-bound kill time to land before probing liveness.
+	time.Sleep(200 * time.Millisecond)
+
+	if err := syscallProcessAlive(pid); err != nil {
+		t.Fatalf("child pid %d died on Connect-ctx cancel; session lifetime must be Close-bound", pid)
+	}
+
+	// Close must still reap promptly even though the ctx is long gone.
 	done := make(chan struct{})
 
 	go func() {
-		_, _ = collect(t, tr)
+		_ = tr.Close()
 		close(done)
 	}()
 
 	select {
 	case <-done:
 	case <-time.After(10 * time.Second):
-		t.Fatal("ReadMessages did not return after context cancel")
+		t.Fatal("Close did not reap the child")
 	}
-
-	_ = tr.Close()
 
 	// The process must no longer exist (signal 0 probes liveness).
 	if err := syscallProcessAlive(pid); err == nil {
-		t.Fatalf("child pid %d still alive after cancel", pid)
+		t.Fatalf("child pid %d still alive after Close", pid)
 	}
 }
 
