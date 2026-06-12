@@ -41,6 +41,21 @@ func (b *ToolUseBlock) DecodeInput(v any) error {
 	return json.Unmarshal(b.Input, v)
 }
 
+// ImageSource is the payload of an ImageBlock — a base64-encoded image and its
+// media type, mirroring the Anthropic API image source object.
+type ImageSource struct {
+	Type      string `json:"type"`       // "base64"
+	MediaType string `json:"media_type"` // e.g. "image/png"
+	Data      string `json:"data"`       // base64-encoded bytes
+}
+
+// ImageBlock is an image content block inside a user message. The SDK encodes
+// it on send (EncodeUserBlocks) and decodes it back from transcripts; the CLI
+// never emits images in assistant output.
+type ImageBlock struct {
+	Source ImageSource `json:"source"`
+}
+
 // ServerToolName enumerates the server-side tools the CLI may surface.
 type ServerToolName = string
 
@@ -82,6 +97,7 @@ type RawBlock struct {
 }
 
 func (*TextBlock) isContentBlock()             {}
+func (*ImageBlock) isContentBlock()            {}
 func (*ThinkingBlock) isContentBlock()         {}
 func (*ToolUseBlock) isContentBlock()          {}
 func (*ToolResultBlock) isContentBlock()       {}

@@ -7,10 +7,11 @@ import (
 
 // EncodeUserBlocks renders content blocks into the wire content array of a
 // user message, restoring the "type" discriminators the decode-only union
-// drops. Accepted blocks: *TextBlock, *ToolResultBlock, and *RawBlock (passed
-// through verbatim, e.g. for image blocks the SDK does not model). Output-only
-// blocks — *ThinkingBlock, *ToolUseBlock, *ServerToolUseBlock,
-// *ServerToolResultBlock — are rejected: the CLI only ever emits them.
+// drops. Accepted blocks: *TextBlock, *ImageBlock, *ToolResultBlock, and
+// *RawBlock (passed through verbatim, e.g. for block types the SDK does not
+// model). Output-only blocks — *ThinkingBlock, *ToolUseBlock,
+// *ServerToolUseBlock, *ServerToolResultBlock — are rejected: the CLI only
+// ever emits them.
 func EncodeUserBlocks(blocks []ContentBlock) (json.RawMessage, error) {
 	items := make([]json.RawMessage, 0, len(blocks))
 
@@ -34,6 +35,11 @@ func encodeUserBlock(b ContentBlock) (json.RawMessage, error) {
 			Type string `json:"type"`
 			Text string `json:"text"`
 		}{Type: "text", Text: v.Text})
+	case *ImageBlock:
+		return json.Marshal(struct {
+			Type   string      `json:"type"`
+			Source ImageSource `json:"source"`
+		}{Type: "image", Source: v.Source})
 	case *ToolResultBlock:
 		return json.Marshal(struct {
 			Type      string          `json:"type"`

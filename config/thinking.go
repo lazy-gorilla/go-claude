@@ -6,11 +6,12 @@ type EffortLevel = string
 
 // Thinking effort-level values.
 const (
-	EffortLow    EffortLevel = "low"
-	EffortMedium EffortLevel = "medium"
-	EffortHigh   EffortLevel = "high"
-	EffortXHigh  EffortLevel = "xhigh"
-	EffortMax    EffortLevel = "max"
+	EffortLow       EffortLevel = "low"
+	EffortMedium    EffortLevel = "medium"
+	EffortHigh      EffortLevel = "high"
+	EffortXHigh     EffortLevel = "xhigh"
+	EffortMax       EffortLevel = "max"
+	EffortUltracode EffortLevel = "ultracode"
 )
 
 // ThinkingDisplay controls whether thinking text is summarized or omitted.

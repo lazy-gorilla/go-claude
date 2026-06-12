@@ -52,6 +52,13 @@ type ContentBlock = conversation.ContentBlock
 // TextBlock is a plain text content block.
 type TextBlock = conversation.TextBlock
 
+// ImageBlock is an image content block inside a user message.
+type ImageBlock = conversation.ImageBlock
+
+// ImageSource is the payload of an ImageBlock — a base64-encoded image and
+// its media type.
+type ImageSource = conversation.ImageSource
+
 // ThinkingBlock carries the model's reasoning and its signature.
 type ThinkingBlock = conversation.ThinkingBlock
 

@@ -165,6 +165,9 @@ func parseBlock(blockType string, it json.RawMessage) (ContentBlock, error) {
 	case "text":
 		var b TextBlock
 		return decodeBlock(&b, it)
+	case "image":
+		var b ImageBlock
+		return decodeBlock(&b, it)
 	case "thinking":
 		var b ThinkingBlock
 		return decodeBlock(&b, it)

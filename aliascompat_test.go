@@ -26,6 +26,8 @@ var (
 	_ claude.SystemMessage    = conversation.SystemMessage{}
 	_ claude.StreamEvent      = conversation.StreamEvent{}
 	_ claude.TextBlock        = conversation.TextBlock{}
+	_ claude.ImageBlock       = conversation.ImageBlock{}
+	_ claude.ImageSource      = conversation.ImageSource{}
 	_ claude.ThinkingBlock    = conversation.ThinkingBlock{}
 	_ claude.ToolUseBlock     = conversation.ToolUseBlock{}
 	_ claude.ToolResultBlock  = conversation.ToolResultBlock{}

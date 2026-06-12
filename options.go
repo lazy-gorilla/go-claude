@@ -98,11 +98,12 @@ type EffortLevel = config.EffortLevel
 
 // Effort level literals.
 const (
-	EffortLow    = config.EffortLow
-	EffortMedium = config.EffortMedium
-	EffortHigh   = config.EffortHigh
-	EffortXHigh  = config.EffortXHigh
-	EffortMax    = config.EffortMax
+	EffortLow       = config.EffortLow
+	EffortMedium    = config.EffortMedium
+	EffortHigh      = config.EffortHigh
+	EffortXHigh     = config.EffortXHigh
+	EffortMax       = config.EffortMax
+	EffortUltracode = config.EffortUltracode
 )
 
 // ThinkingDisplay controls whether thinking text is summarized or omitted.
