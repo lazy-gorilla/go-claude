@@ -1,10 +1,14 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  # Pushes to main run CI via release.yml's `verify` gate (workflow_call),
+  # which avoids running the suite twice on the same commit.
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   test:

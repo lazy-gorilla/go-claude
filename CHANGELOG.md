@@ -4,21 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Changed
-- Adopted github.com/samber/lo for collection and pointer plumbing
-  (lo.Map/Keys/FilterMap/MapToSlice/MapValues/KeyBy/ToAnySlice/Assign,
-  lo.ToPtr/lo.FromPtrOr). +1 module, 0 new transitive modules.
-
-### Removed
-- `claude.Ptr` — use `lo.ToPtr` directly (same signature and semantics).
-
-## [0.2.0] - 2026-06-10
+## [0.2.0] - 2026-06-16
 
 ### Added
 - MIT `LICENSE`, GitHub Actions CI (test -race / lint / govulncheck), codecov
-  coverage reporting, and this changelog.
+  coverage reporting, release automation (release-please), and this changelog.
+- Image content blocks in user messages / `Client.QueryBlocks` (multimodal
+  input passthrough).
 - **Public vocabulary packages**: `conversation`, `config`, `hook`,
   `permission`, `mcpserver`, `session`, `transport`, `sdkerr` — every root
   alias now targets a package pkg.go.dev renders, so field-level docs are one
@@ -61,6 +53,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `map[string]...` needs `map[claude.HookEvent]...`.
 - Observable only: `%T` / `reflect.PkgPath` strings for vocabulary types lose
   the `internal/` segment after the package promotion.
+- Adopted `github.com/samber/lo` for collection and pointer plumbing
+  (lo.Map/Keys/FilterMap/MapToSlice/MapValues/KeyBy/ToAnySlice/Assign,
+  lo.ToPtr/lo.FromPtrOr). +1 module, 0 new transitive modules.
+- Module import path is now `github.com/lazy-gorilla/go-claude` (was
+  `github.com/chai-rs/go-claude`); update imports accordingly.
+
+### Removed
+- `claude.Ptr` — use `lo.ToPtr` directly (same signature and semantics).
 
 ## [0.1.0]
 

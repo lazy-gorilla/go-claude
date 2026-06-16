@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Cancel superseded release runs on the same branch; never cancel mid-tag.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Gate: the full CI suite must pass before release-please may open a release
+  # PR or cut a tag. A red build on main blocks the release entirely.
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  release-please:
+    needs: [verify]
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      # RELEASE_PAT is a fine-grained PAT on the lazy-gorilla account so the
+      # release commit + vX.Y.Z tag are authored by lazy-gorilla, not the bot.
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          token: ${{ secrets.RELEASE_PAT }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # Post-release: only runs when a release was actually cut. Smoke-builds the
+  # exact tagged ref and warms the Go module proxy so pkg.go.dev serves the new
+  # version within seconds instead of on first external fetch.
+  publish:
+    needs: [release-please]
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build tagged module
+        run: go build ./...
+      - name: Warm module proxy and pkg.go.dev
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          curl -fsS "https://proxy.golang.org/github.com/lazy-gorilla/go-claude/@v/${TAG}.info" || true
