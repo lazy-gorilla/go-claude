@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/chai-rs/go-claude/toolinput"
+	"github.com/lazy-gorilla/go-claude/toolinput"
 )
 
 // A ToolUseBlock carries its arguments as raw JSON; when Name is "Bash",

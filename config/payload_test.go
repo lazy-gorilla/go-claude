@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chai-rs/go-claude/hook"
+	"github.com/lazy-gorilla/go-claude/hook"
 	"github.com/samber/lo"
 )
 

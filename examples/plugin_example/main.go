@@ -10,7 +10,7 @@ import (
 	"log"
 	"path/filepath"
 
-	claude "github.com/chai-rs/go-claude"
+	claude "github.com/lazy-gorilla/go-claude"
 )
 
 func main() {

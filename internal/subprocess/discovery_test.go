@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
 )
 
 func TestFindCLIOverrideExists(t *testing.T) {

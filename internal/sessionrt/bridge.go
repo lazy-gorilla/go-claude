@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"regexp"
 
-	"github.com/chai-rs/go-claude/session"
+	"github.com/lazy-gorilla/go-claude/session"
 )
 
 type (

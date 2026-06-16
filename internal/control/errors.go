@@ -1,8 +1,8 @@
 package control
 
 import (
-	"github.com/chai-rs/go-claude/sdkerr"
-	"github.com/chai-rs/go-claude/transport"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/transport"
 )
 
 // ProtocolError is the control-protocol failure type. It lives in sdkerr so

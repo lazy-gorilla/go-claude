@@ -9,9 +9,9 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/chai-rs/go-claude/conversation"
-	"github.com/chai-rs/go-claude/internal/control"
-	"github.com/chai-rs/go-claude/internal/sessionrt"
+	"github.com/lazy-gorilla/go-claude/conversation"
+	"github.com/lazy-gorilla/go-claude/internal/control"
+	"github.com/lazy-gorilla/go-claude/internal/sessionrt"
 	"github.com/samber/lo"
 )
 

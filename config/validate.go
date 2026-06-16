@@ -1,8 +1,8 @@
 package config
 
 import (
-	"github.com/chai-rs/go-claude/internal/sessionrt"
-	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/internal/sessionrt"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
 )
 
 // Error reports an invalid Options combination detected before subprocess

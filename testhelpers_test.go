@@ -10,8 +10,8 @@ import (
 	"context"
 	"testing"
 
-	claude "github.com/chai-rs/go-claude"
-	"github.com/chai-rs/go-claude/claudetest"
+	claude "github.com/lazy-gorilla/go-claude"
+	"github.com/lazy-gorilla/go-claude/claudetest"
 )
 
 // connectedClient returns a Client connected over a fresh FakeTransport, with

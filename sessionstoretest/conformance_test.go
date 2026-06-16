@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	claude "github.com/chai-rs/go-claude"
-	"github.com/chai-rs/go-claude/sessionstoretest"
+	claude "github.com/lazy-gorilla/go-claude"
+	"github.com/lazy-gorilla/go-claude/sessionstoretest"
 )
 
 // TestInMemoryStoreConformance runs the full conformance suite against the

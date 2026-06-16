@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/chai-rs/go-claude/mcpserver"
+	"github.com/lazy-gorilla/go-claude/mcpserver"
 	"github.com/samber/lo"
 )
 

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/chai-rs/go-claude/config"
+	"github.com/lazy-gorilla/go-claude/config"
 )
 
 func envMap(pairs []string) map[string]string {

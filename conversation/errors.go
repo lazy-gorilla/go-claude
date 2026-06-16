@@ -3,7 +3,7 @@ package conversation
 import (
 	"encoding/json"
 
-	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
 )
 
 // MessageParseError is raised when a known wire message type is malformed.

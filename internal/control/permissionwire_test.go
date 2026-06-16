@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/chai-rs/go-claude/permission"
+	"github.com/lazy-gorilla/go-claude/permission"
 )
 
 func TestPermissionWireResponseAllow(t *testing.T) {

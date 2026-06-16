@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"log"
 
-	claude "github.com/chai-rs/go-claude"
+	claude "github.com/lazy-gorilla/go-claude"
 )
 
 // runQuery runs one prompt with the given options and reports cost and status.

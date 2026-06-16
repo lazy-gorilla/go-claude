@@ -5,7 +5,7 @@
 // naturally after the split.
 package subprocess
 
-import "github.com/chai-rs/go-claude/transport"
+import "github.com/lazy-gorilla/go-claude/transport"
 
 type (
 	// Transport aliases the public transport.Transport interface.

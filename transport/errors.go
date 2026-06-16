@@ -8,7 +8,7 @@ package transport
 import (
 	"strconv"
 
-	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
 )
 
 // ErrCLINotFound is reported when the claude CLI cannot be located on PATH, via

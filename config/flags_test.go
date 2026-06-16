@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chai-rs/go-claude/hook"
-	"github.com/chai-rs/go-claude/mcpserver"
-	"github.com/chai-rs/go-claude/permission"
+	"github.com/lazy-gorilla/go-claude/hook"
+	"github.com/lazy-gorilla/go-claude/mcpserver"
+	"github.com/lazy-gorilla/go-claude/permission"
 	"github.com/samber/lo"
 )
 

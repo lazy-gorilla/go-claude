@@ -20,11 +20,11 @@ The SDK does **not** call the Anthropic API directly. It spawns the user-install
 ## Install
 
 ```sh
-go get github.com/chai-rs/go-claude
+go get github.com/lazy-gorilla/go-claude
 ```
 
 ```go
-import claude "github.com/chai-rs/go-claude"
+import claude "github.com/lazy-gorilla/go-claude"
 ```
 
 ## Quick start — one-shot `Query`
@@ -45,7 +45,7 @@ import (
 	"fmt"
 	"log"
 
-	claude "github.com/chai-rs/go-claude"
+	claude "github.com/lazy-gorilla/go-claude"
 )
 
 func main() {

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	claude "github.com/chai-rs/go-claude"
-	"github.com/chai-rs/go-claude/claudetest"
-	"github.com/chai-rs/go-claude/transport"
+	claude "github.com/lazy-gorilla/go-claude"
+	"github.com/lazy-gorilla/go-claude/claudetest"
+	"github.com/lazy-gorilla/go-claude/transport"
 )
 
 // The shared connectedClient helper and the ProcessError / Send-framing /

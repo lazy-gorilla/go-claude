@@ -5,15 +5,15 @@ import (
 	"reflect"
 	"testing"
 
-	claude "github.com/chai-rs/go-claude"
-	"github.com/chai-rs/go-claude/config"
-	"github.com/chai-rs/go-claude/conversation"
-	"github.com/chai-rs/go-claude/hook"
-	"github.com/chai-rs/go-claude/mcpserver"
-	"github.com/chai-rs/go-claude/permission"
-	"github.com/chai-rs/go-claude/sdkerr"
-	"github.com/chai-rs/go-claude/session"
-	"github.com/chai-rs/go-claude/transport"
+	claude "github.com/lazy-gorilla/go-claude"
+	"github.com/lazy-gorilla/go-claude/config"
+	"github.com/lazy-gorilla/go-claude/conversation"
+	"github.com/lazy-gorilla/go-claude/hook"
+	"github.com/lazy-gorilla/go-claude/mcpserver"
+	"github.com/lazy-gorilla/go-claude/permission"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/session"
+	"github.com/lazy-gorilla/go-claude/transport"
 )
 
 // Compile-time pins: every root alias must remain identical to its public

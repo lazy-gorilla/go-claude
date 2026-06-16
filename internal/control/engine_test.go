@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chai-rs/go-claude/config"
-	"github.com/chai-rs/go-claude/conversation"
-	"github.com/chai-rs/go-claude/hook"
-	"github.com/chai-rs/go-claude/mcpserver"
-	"github.com/chai-rs/go-claude/permission"
-	"github.com/chai-rs/go-claude/sdkerr"
-	"github.com/chai-rs/go-claude/transport"
+	"github.com/lazy-gorilla/go-claude/config"
+	"github.com/lazy-gorilla/go-claude/conversation"
+	"github.com/lazy-gorilla/go-claude/hook"
+	"github.com/lazy-gorilla/go-claude/mcpserver"
+	"github.com/lazy-gorilla/go-claude/permission"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/transport"
 	"github.com/samber/lo"
 )
 

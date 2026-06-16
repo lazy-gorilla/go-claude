@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/chai-rs/go-claude/permission"
-	"github.com/chai-rs/go-claude/sdkerr"
-	"github.com/chai-rs/go-claude/session"
+	"github.com/lazy-gorilla/go-claude/permission"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/session"
 )
 
 // nonListableStore implements only the base SessionStore (no ListSessions), to

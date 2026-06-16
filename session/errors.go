@@ -1,6 +1,6 @@
 package session
 
-import "github.com/chai-rs/go-claude/sdkerr"
+import "github.com/lazy-gorilla/go-claude/sdkerr"
 
 // ValidationError is reported for invalid option combinations detected before
 // subprocess spawn (mirrors Python's ValueError from session-store validation).

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/chai-rs/go-claude/hook"
-	"github.com/chai-rs/go-claude/permission"
+	"github.com/lazy-gorilla/go-claude/hook"
+	"github.com/lazy-gorilla/go-claude/permission"
 	"github.com/samber/lo"
 )
 

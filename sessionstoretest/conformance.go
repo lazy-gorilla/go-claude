@@ -11,7 +11,7 @@ import (
 	"sort"
 	"testing"
 
-	claude "github.com/chai-rs/go-claude"
+	claude "github.com/lazy-gorilla/go-claude"
 	"github.com/samber/lo"
 )
 

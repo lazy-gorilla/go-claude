@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/chai-rs/go-claude/internal/schema"
+	"github.com/lazy-gorilla/go-claude/internal/schema"
 )
 
 // ToolFor builds an SdkMcpTool whose input schema is derived from T by

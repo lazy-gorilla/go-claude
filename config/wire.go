@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/chai-rs/go-claude/mcpserver"
+	"github.com/lazy-gorilla/go-claude/mcpserver"
 )
 
 // joinComma joins values with a comma, matching Python's ",".join.

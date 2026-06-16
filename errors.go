@@ -3,11 +3,11 @@ package claude
 import (
 	"fmt"
 
-	"github.com/chai-rs/go-claude/config"
-	"github.com/chai-rs/go-claude/conversation"
-	"github.com/chai-rs/go-claude/sdkerr"
-	"github.com/chai-rs/go-claude/session"
-	"github.com/chai-rs/go-claude/transport"
+	"github.com/lazy-gorilla/go-claude/config"
+	"github.com/lazy-gorilla/go-claude/conversation"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/session"
+	"github.com/lazy-gorilla/go-claude/transport"
 )
 
 // ErrClaudeSDK is the umbrella sentinel every SDK error reports through

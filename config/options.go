@@ -1,10 +1,10 @@
 package config
 
 import (
-	"github.com/chai-rs/go-claude/hook"
-	"github.com/chai-rs/go-claude/mcpserver"
-	"github.com/chai-rs/go-claude/permission"
-	"github.com/chai-rs/go-claude/session"
+	"github.com/lazy-gorilla/go-claude/hook"
+	"github.com/lazy-gorilla/go-claude/mcpserver"
+	"github.com/lazy-gorilla/go-claude/permission"
+	"github.com/lazy-gorilla/go-claude/session"
 )
 
 // SettingSource names a filesystem settings layer the CLI may load. Values are

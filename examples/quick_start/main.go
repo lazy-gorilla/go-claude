@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"log"
 
-	claude "github.com/chai-rs/go-claude"
+	claude "github.com/lazy-gorilla/go-claude"
 )
 
 // basicExample asks a simple question with no options.

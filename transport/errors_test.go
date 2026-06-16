@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
 )
 
 func TestErrorsReportSDKSentinel(t *testing.T) {

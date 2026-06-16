@@ -10,8 +10,8 @@ import (
 	"log"
 	"strings"
 
-	claude "github.com/chai-rs/go-claude"
-	"github.com/chai-rs/go-claude/hook"
+	claude "github.com/lazy-gorilla/go-claude"
+	"github.com/lazy-gorilla/go-claude/hook"
 )
 
 // checkBashCommand denies bash commands containing a forbidden pattern.

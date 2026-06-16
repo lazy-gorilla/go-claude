@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"log"
 
-	claude "github.com/chai-rs/go-claude"
+	claude "github.com/lazy-gorilla/go-claude"
 )
 
 // QueryText is the one-liner for "ask a question, get the text back": it runs

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	claude "github.com/chai-rs/go-claude"
-	"github.com/chai-rs/go-claude/claudetest"
+	claude "github.com/lazy-gorilla/go-claude"
+	"github.com/lazy-gorilla/go-claude/claudetest"
 )
 
 // TestStreamSeqStopsAtResult confirms the range-over iterator yields exactly

@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/chai-rs/go-claude/config"
-	"github.com/chai-rs/go-claude/conversation"
-	"github.com/chai-rs/go-claude/internal/sessionrt"
-	"github.com/chai-rs/go-claude/mcpserver"
-	"github.com/chai-rs/go-claude/transport"
+	"github.com/lazy-gorilla/go-claude/config"
+	"github.com/lazy-gorilla/go-claude/conversation"
+	"github.com/lazy-gorilla/go-claude/internal/sessionrt"
+	"github.com/lazy-gorilla/go-claude/mcpserver"
+	"github.com/lazy-gorilla/go-claude/transport"
 )
 
 // defaultControlTimeout bounds a control request that is not the initialize

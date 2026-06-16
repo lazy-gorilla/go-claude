@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/chai-rs/go-claude/config"
-	"github.com/chai-rs/go-claude/conversation"
-	"github.com/chai-rs/go-claude/internal/control"
-	"github.com/chai-rs/go-claude/internal/sessionrt"
-	"github.com/chai-rs/go-claude/internal/subprocess"
-	"github.com/chai-rs/go-claude/transport"
+	"github.com/lazy-gorilla/go-claude/config"
+	"github.com/lazy-gorilla/go-claude/conversation"
+	"github.com/lazy-gorilla/go-claude/internal/control"
+	"github.com/lazy-gorilla/go-claude/internal/sessionrt"
+	"github.com/lazy-gorilla/go-claude/internal/subprocess"
+	"github.com/lazy-gorilla/go-claude/transport"
 	"github.com/samber/lo"
 )
 

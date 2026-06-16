@@ -14,7 +14,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/chai-rs/go-claude/config"
+	"github.com/lazy-gorilla/go-claude/config"
 	"github.com/samber/lo"
 )
 

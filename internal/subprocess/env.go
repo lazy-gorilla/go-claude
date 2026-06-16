@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/chai-rs/go-claude/config"
+	"github.com/lazy-gorilla/go-claude/config"
 	"github.com/samber/lo"
 )
 

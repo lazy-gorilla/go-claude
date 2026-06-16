@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"log"
 
-	claude "github.com/chai-rs/go-claude"
+	claude "github.com/lazy-gorilla/go-claude"
 )
 
 // extractSlashCommands reads slash_commands from an init SystemMessage.

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
 )
 
 func TestCompareVersions(t *testing.T) {

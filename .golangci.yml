@@ -49,9 +49,9 @@ linters:
       check-blank: false
       exclude-functions:
         - (io.Closer).Close
-        - (*github.com/chai-rs/go-claude.MessageStream).Close
-        - (*github.com/chai-rs/go-claude.Client).Close
-        - (*github.com/chai-rs/go-claude/claudetest.FakeTransport).Close
+        - (*github.com/lazy-gorilla/go-claude.MessageStream).Close
+        - (*github.com/lazy-gorilla/go-claude.Client).Close
+        - (*github.com/lazy-gorilla/go-claude/claudetest.FakeTransport).Close
         - (*database/sql.Rows).Close
         - fmt.Fprint
         - fmt.Fprintf

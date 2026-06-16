@@ -31,14 +31,14 @@
 //
 // Testing without the real CLI: see the claudetest package.
 //
-// [conversation]: https://pkg.go.dev/github.com/chai-rs/go-claude/conversation
-// [config]: https://pkg.go.dev/github.com/chai-rs/go-claude/config
-// [hook]: https://pkg.go.dev/github.com/chai-rs/go-claude/hook
-// [permission]: https://pkg.go.dev/github.com/chai-rs/go-claude/permission
-// [mcpserver]: https://pkg.go.dev/github.com/chai-rs/go-claude/mcpserver
-// [session]: https://pkg.go.dev/github.com/chai-rs/go-claude/session
-// [transport]: https://pkg.go.dev/github.com/chai-rs/go-claude/transport
-// [sdkerr]: https://pkg.go.dev/github.com/chai-rs/go-claude/sdkerr
+// [conversation]: https://pkg.go.dev/github.com/lazy-gorilla/go-claude/conversation
+// [config]: https://pkg.go.dev/github.com/lazy-gorilla/go-claude/config
+// [hook]: https://pkg.go.dev/github.com/lazy-gorilla/go-claude/hook
+// [permission]: https://pkg.go.dev/github.com/lazy-gorilla/go-claude/permission
+// [mcpserver]: https://pkg.go.dev/github.com/lazy-gorilla/go-claude/mcpserver
+// [session]: https://pkg.go.dev/github.com/lazy-gorilla/go-claude/session
+// [transport]: https://pkg.go.dev/github.com/lazy-gorilla/go-claude/transport
+// [sdkerr]: https://pkg.go.dev/github.com/lazy-gorilla/go-claude/sdkerr
 package claude
 
 // Version is the go-claude release version. Note: the version string the

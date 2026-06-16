@@ -6,8 +6,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/chai-rs/go-claude/conversation"
-	"github.com/chai-rs/go-claude/internal/schema"
+	"github.com/lazy-gorilla/go-claude/conversation"
+	"github.com/lazy-gorilla/go-claude/internal/schema"
 )
 
 // Query runs a one-shot, unidirectional interaction with the claude CLI,

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
 )
 
 // sdkVersion is reported to the CLI via CLAUDE_AGENT_SDK_VERSION. It tracks the

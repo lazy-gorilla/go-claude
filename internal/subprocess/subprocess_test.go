@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chai-rs/go-claude/config"
+	"github.com/lazy-gorilla/go-claude/config"
 )
 
 // newTestTransport builds a subprocessTransport pointed at a stub claude script,

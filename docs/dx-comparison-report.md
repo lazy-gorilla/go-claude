@@ -1,7 +1,7 @@
 # DX Comparison: go-claude vs Community Go Claude Agent SDKs
 
 **Date:** 2026-06-10
-**Ours:** `github.com/chai-rs/go-claude` @ `5cb4f57` (main, post-review)
+**Ours:** `github.com/lazy-gorilla/go-claude` @ `5cb4f57` (main, post-review)
 **Compared against:**
 - `github.com/connerohnesorge/claude-agent-sdk-go` ("conner") — pkg/claude + pkg/clauderrs layout, vendored Python SDK for parity reference
 - `github.com/severity1/claude-agent-sdk-go` ("severity1") — flat root package, 20 numbered examples, integration tests

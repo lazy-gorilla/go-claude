@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/chai-rs/go-claude/sdkerr"
+	"github.com/lazy-gorilla/go-claude/sdkerr"
 )
 
 const fixSessionID = "550e8400-e29b-41d4-a716-446655440000"
